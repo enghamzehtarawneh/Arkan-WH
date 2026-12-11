@@ -1,0 +1,55 @@
+﻿# Installs/refreshes the ARKAN WMS server as a start-up task running as SYSTEM, opens the firewall for the local
+# network, locks down the program and data folders, disables sleep, starts the system and writes the network addresses.
+param([Parameter(Mandatory = $true)][string]$App, [Parameter(Mandatory = $true)][string]$Data, [int]$Port = 8080)
+$ErrorActionPreference = 'Stop'
+$task = 'ARKAN WMS'
+$info = Join-Path $App 'install-info.txt'
+$log = @()
+try {
+    New-Item -ItemType Directory -Force -Path $Data | Out-Null
+    if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) {
+        Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName $task -Confirm:$false
+        Start-Sleep -Seconds 2
+    }
+    $py = Join-Path $App 'python\pythonw.exe'
+    $action = New-ScheduledTaskAction -Execute $py -Argument ('"' + (Join-Path $App 'server.py') + '" --no-browser') -WorkingDirectory $App
+    $trigger = New-ScheduledTaskTrigger -AtStartup
+    $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+        -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+    Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Principal $principal -Settings $settings `
+        -Description 'ARKAN Warehouse & Maintenance System server' | Out-Null
+    $log += 'Service task registered.'
+
+    Get-NetFirewallRule -DisplayName 'ARKAN WMS' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    New-NetFirewallRule -DisplayName 'ARKAN WMS' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Profile Domain, Private | Out-Null
+    $log += "Firewall opened for TCP $Port (domain and private networks)."
+
+    # Only SYSTEM (the service) and Administrators may change anything; normal users only use the browser.
+    & icacls "$Data" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+    & icacls "$App" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
+    $log += 'Folder permissions locked (data: SYSTEM + Administrators only; program: read-only for users).'
+
+    & powercfg /change standby-timeout-ac 0 | Out-Null
+    & powercfg /change hibernate-timeout-ac 0 | Out-Null
+    $log += 'Sleep disabled on AC power.'
+
+    Start-ScheduledTask -TaskName $task
+    $ok = $false
+    for ($i = 0; $i -lt 60; $i++) {
+        try { Invoke-WebRequest -UseBasicParsing "http://localhost:$Port/api/status" -TimeoutSec 2 | Out-Null; $ok = $true; break } catch { Start-Sleep -Seconds 1 }
+    }
+    $ips = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
+        ForEach-Object { "  http://$($_.IPAddress):$Port" }
+    $text = @('ARKAN Warehouse & Maintenance System', '', 'On this computer:  http://localhost:' + $Port, '',
+        'Other computers and phones on the same network:') + $ips + @('',
+        'Tip: reserve this computer''s IP address in the router (DHCP reservation) so the address never changes.', '',
+        'Data folder: ' + $Data, '', 'Setup log:') + $log + @('', ('System started: ' + $(if ($ok) { 'YES' } else { 'NO - see error.log in the data folder' })))
+    Set-Content -Path $info -Value $text -Encoding UTF8
+    if (-not $ok) { exit 3 }
+    exit 0
+} catch {
+    Set-Content -Path $info -Value (@('Setup error: ' + $_.Exception.Message) + $log) -Encoding UTF8
+    exit 2
+}

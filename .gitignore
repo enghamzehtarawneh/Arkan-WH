@@ -1,0 +1,36 @@
+# --- Secrets: never commit ---
+*.key
+*.pem
+*.p12
+*.pfx
+.env
+.env.*
+arkan-release.key
+
+# --- Built releases / packs ---
+*.zip
+*.patch
+*.exe
+Output/
+dist/
+build/
+
+# --- Runtime data ---
+data/
+wms/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+backups/
+*.log
+
+# --- Tooling / OS ---
+__pycache__/
+*.pyc
+node_modules/
+shots/
+.DS_Store
+Thumbs.db

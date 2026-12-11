@@ -1,0 +1,280 @@
+271|This device's address
+272|Device policy
+273|All transactions from authorized devices only — other devices monitor
+274|Only stock movements from authorized devices
+275|No device restrictions
+276|Save policy
+277|Device authorization code (for the administrator)
+278|Authorize this device for transactions
+279|The computer running the system is always authorized. To authorize another device (such as the storekeeper's computer), open the system from it and click "Authorize this device". The developer account is not restricted by device.
+280|General settings
+281|Default tax rate %
+282|Default payment term (days)
+283|Company identity (developer only)
+284|Extra letterhead line (address/phone)
+285|Allow the system administrator to manage users
+286|Change logo
+287|Default logo
+288|Eid smart assistant (developer only)
+289|Provider
+290|Disabled
+291|Claude API (needs internet and an API key)
+292|Offline local model (Ollama / LM Studio)
+293|Model name
+294|API key
+295|Leave empty to keep the current key
+296|Local server URL
+297|Test connection
+298|Program files fingerprint (developer only)
+299|Danger zone (developer only)
+300|Wipe all data (items, transactions, machines…) and start over — used after trying the demo data. A backup is taken automatically before wiping, and the developer account is kept.
+301|Wipe all data and start over
+302|Date
+303|Automatic
+304|At startup
+305|Manual
+306|Before restore
+307|Before wipe
+308|Size
+309|Restore
+310|Restore completed
+311|The database was restored. Safety copy of the previous state: {0}
+312|Restore backup {0}? It will replace the current data (a safety copy is saved first). Type the word "RESTORE" to confirm.
+313|Type: RESTORE
+314|Backup {0} created
+315|and copied to the extra folder
+316|Restore data from file {0}? It will replace the current data (a safety copy is saved first).
+317|Authorized device
+318|Last address
+319|Last used
+320|Authorized by
+321|Revoke
+322|No authorized devices other than the server computer
+323|Revoke this device's authorization?
+324|Device authorization code
+325|Give this code to the system administrator to authorize the new device within 30 minutes:
+326|Device name
+327|Warehouse computer
+328|Authorization code from the developer
+329|Device authorized
+330|Logo changed
+331|{0} file(s) changed since the last approval:
+332|Program files match the last approval.
+333|Files
+334|Last approval
+335|Current fingerprint
+336|Approve current files
+337|Fingerprint approved
+338|All data and users (except the developer account) will be wiped. Type the word "RESET" to confirm.
+339|Type: RESET
+340|Data wiped
+341|Start with the master data
+342|Add the machines and vehicles (or import them from Excel), then employees and suppliers, then the items with their opening balances from an Excel file.
+343|Daily issuing
+344|From "Issue materials": pick the machine by its number or plate, the receiver, add materials by number or barcode, then save and print the voucher for the receiver to sign.
+345|Receiving from suppliers
+346|From "Receive materials": pick the supplier, the invoice number and the purchase request if any. The invoice is created automatically for follow-up and the average cost is updated.
+347|Cost of each machine
+348|Reports ← "Machine expense report by number": everything issued with date and time, who issued and who received, plus the cost per hour or per km.
+349|Tires & used parts
+350|Register every tire by its serial number, and mount/dismount it with the machine's hour meter to know its life. Removed parts are sent for repair and the repair life is measured in hours.
+351|Create a stocktake for a category or location, print the count sheet, enter the quantities, then the manager approves the differences.
+352|Permissions & devices
+353|Each person has their own account and permissions. Transactions are made from the authorized warehouse computer; other devices are for monitoring.
+354|Backups
+355|Backups are automatic; it is recommended to set an extra folder on a USB drive or another disk in Settings.
+356|Access from other devices
+357|From any computer, tablet or phone on the same network, open the browser at:
+358|Shown in the system's startup window
+359|Everyone logs in with their own username and sees only what their permissions allow.
+360|Quick guide
+361|Material Issue Voucher
+362|Material Receipt Voucher
+363|Material Return Voucher
+364|Stock Adjustment Voucher
+365|Opening Balance Voucher
+366|External Issue Voucher
+367|Invalid voucher type
+368|You do not have permission for this operation
+369|The cost of the materials is charged to the selected machine or cost center, and the issue date and time, issuer and receiver are recorded
+370|Materials leave the warehouse balance at cost and are recorded under the external party; they are not charged to any company machine
+371|Machine / cost center (number or plate)
+372|Receiver
+373|Returned by
+374|Work order (optional)
+375|Meter reading
+376|Reason for issue
+377|Scheduled maintenance
+378|Breakdown repair
+379|Parts replacement
+380|Consumables
+381|Other
+382|Invoice no.
+383|Invoice date
+384|Against purchase request (optional)
+385|Adjustment reason
+386|Write-off of damaged materials
+387|Stocktake difference
+388|Correction of an entry error
+389|Party type
+390|Party name
+391|Agreement / reference no.
+392|Party's machine / plate no.
+393|Recoverable (to be deducted or collected later)
+394|Time
+395|Voucher details
+396|Date and time are recorded automatically at the moment of saving.
+397|Materials issued to this machine (can be returned)
+398|Pick the machine first
+399|Materials
+400|Type the part number and press Enter, or scan the barcode
+401|Save & post voucher
+402|Save & print
+403|Machine number or plate number…
+404|Plate
+405|Meter
+406|Technician or receiver name…
+407|Last reading: {0}
+408|Part no.
+409|Item
+410|Net issued
+411|Last issue
+412|Last issue cost
+413|No materials have been issued to this machine
+414|{0} line(s) in the request are not defined as items in the system — add them as items first, then receive them
+415|Search by part number or name…
+416|No item with this number: {0}
+417|Available
+418|Quantity (+ increase / − decrease)
+419|Quantity
+420|Unit price
+421|Unit cost
+422|Old part returned
+423|Note / serial no.
+424|Usable
+425|Scrap
+426|Yes
+427|Delete line
+428|No materials added yet
+429|Insufficient stock
+430|Equivalents in stock
+431|,
+432|Item replaced with equivalent {0}
+433|Pick the machine
+434|Voucher {0} saved
+435|All warehouse transactions
+436|Export to Excel
+437|Search
+438|Voucher no., machine, receiver, part no.…
+439|Voucher no.
+440|Machine / supplier / party
+441|Value
+442|By
+443|{0} vouchers
+444|Show more
+445|Machine / cost center
+446|Plate no.
+447|Work order
+448|Reason
+449|Purchase request
+450|External party
+451|Party's machine
+452|Recoverable
+453|Yes — settled
+454|Yes — not settled
+455|No
+456|Received by
+457|Issued / entered by
+458|Actual entry time
+459|Unit
+460|Note
+461|Storekeeper
+462|Supervisor / approver
+463|Supplier / delivery person
+464|Auditor
+465|Returned by
+466|Supervisor
+467|Received on behalf of the party
+468|Manager
+469|Print without prices
+470|Record settlement
+471|Cancel voucher
+472|Cancelled by {0} on {1} — reason: {2}
+473|Attachments
+474|Cancelling the voucher reverses its effect on balances and costs. The voucher stays in the records with the status "Cancelled".
+475|Cancellation reason
+476|Voucher cancelled
+477|Record the settlement of the amount with the external party
+478|Settlement note (e.g. deducted from payment certificate no.…)
+479|Done
+480|Open
+481|New purchase request
+482|Request for short items
+483|Request no., item or requester
+484|Request no.
+485|Requested by
+486|Machine
+487|Priority
+488|Estimated value
+489|Edit purchase request
+490|Request details
+491|Needed by
+492|For machine (optional)
+493|Suggested supplier
+494|Requested items
+495|Item not defined in the system
+496|Save request
+497|Machine no.…
+498|Add an item by part number or name…
+499|pcs
+500|Description
+501|Estimated price
+502|No items added yet
+503|Request saved
+504|Approve
+505|Reject
+506|Receive materials
+507|Close as received
+508|Cancel request
+509|Purchase Request
+510|Created by
+511|Status history
+512|Receipt vouchers & invoices
+513|Attachments (quotations…)
+514|Requested
+515|Remaining
+516|Current balance
+517|Voucher
+518|Invoice
+519|Nothing received yet
+520|Write the reason
+521|Confirm changing the status to: {0}
+522|Approver
+523|Unpaid
+524|Overdue
+525|Paid
+526|Supplier invoices matched against receipts and payments
+527|Register invoice
+528|All suppliers
+529|Invoice no. or supplier
+530|Due
+531|{0} days overdue
+532|Paid
+533|Receipt match
+534|Edit invoice
+535|Due date
+536|Calculated automatically if left empty
+537|Amount before tax
+538|Tax rate %
+539|Invoice
+540|Overdue
+541|Register payment
+542|Cancel invoice
+543|Tax
+544|Invoice vs. received materials
+545|The value of materials received on this invoice matches its amount.
+546|Materials received {0}, invoice amount before tax {1} — difference {2}
+547|Payments
+548|Invoice details
+549|Created by
+550|Invoice image & attachments

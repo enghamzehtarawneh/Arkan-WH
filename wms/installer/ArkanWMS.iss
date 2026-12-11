@@ -1,0 +1,231 @@
+﻿; ARKAN Warehouse & Maintenance System - Windows setup wizard (Inno Setup 6.3 or newer)
+; Build it with build-setup.bat (it prepares the files, then compiles this script).
+#define AppVer "1.0.0-20261211"
+
+[Setup]
+AppId={{6F1A9C3E-2B4D-4E8F-9A71-3C5D7E9B1F20}
+AppName=ARKAN Warehouse & Maintenance System
+AppVersion={#AppVer}
+AppPublisher=Eng. Hamzeh N. Tarawneh
+DefaultDirName={autopf}\ArkanWMS
+DefaultGroupName=ARKAN Warehouse System
+DisableProgramGroupPage=yes
+PrivilegesRequired=admin
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+WizardStyle=modern
+Compression=lzma2
+SolidCompression=yes
+OutputDir=output
+OutputBaseFilename=ArkanWMS-Setup-{#AppVer}
+UninstallDisplayName=ARKAN Warehouse & Maintenance System
+CloseApplications=no
+
+[Files]
+Source: "build\ArkanWarehouse\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "config.ini,data\*,installer\*,_previous\*,*.zip"
+Source: "build\python\*"; DestDir: "{app}\python"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "install-service.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+Source: "uninstall-service.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+
+[INI]
+Filename: "{app}\Open ARKAN System.url"; Section: "InternetShortcut"; Key: "URL"; String: "http://localhost:{code:GetPort}"
+
+[Icons]
+Name: "{commondesktop}\ARKAN Warehouse System"; Filename: "{app}\Open ARKAN System.url"
+Name: "{group}\ARKAN Warehouse System"; Filename: "{app}\Open ARKAN System.url"
+Name: "{group}\Update the system (put the new zip in the program folder first)"; Filename: "{app}\UPDATE-Windows.bat"; WorkingDir: "{app}"
+Name: "{group}\Network addresses"; Filename: "{app}\install-info.txt"
+
+[Run]
+Filename: "{app}\Open ARKAN System.url"; Description: "Open the system now"; Flags: shellexec postinstall nowait skipifsilent
+
+[UninstallRun]
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\installer\uninstall-service.ps1"""; Flags: runhidden waituntilterminated; RunOnceId: "RemoveService"
+
+[Code]
+var
+  RolePage: TInputOptionWizardPage;
+  DataPage: TInputDirWizardPage;
+  PortPage: TInputQueryWizardPage;
+  StandbyPage: TInputQueryWizardPage;
+
+function SystemDrive(): String;
+begin
+  Result := UpperCase(GetEnv('SystemDrive'));
+  if Result = '' then Result := 'C:';
+end;
+
+function DefaultDataDir(): String;
+var
+  I: Integer;
+  D: String;
+begin
+  Result := SystemDrive() + '\ArkanWMS-Data';
+  for I := 0 to 22 do
+  begin
+    D := Chr(Ord('D') + I) + ':';
+    if (D <> SystemDrive()) and DirExists(D + '\') then
+    begin
+      Result := D + '\ArkanWMS-Data';
+      Exit;
+    end;
+  end;
+end;
+
+function IniPath(): String;
+begin
+  // WizardDirValue works on every wizard page; the app constant only after the folder page
+  Result := AddBackslash(WizardDirValue()) + 'config.ini';
+end;
+
+function IsUpgrade(): Boolean;
+begin
+  Result := FileExists(IniPath());
+end;
+
+function GetPort(Param: String): String;
+begin
+  if IsUpgrade() then
+    Result := Trim(GetIniString('server', 'port', '8080', IniPath()))
+  else if PortPage <> nil then
+    Result := Trim(PortPage.Values[0])
+  else
+    Result := '8080';
+  if Result = '' then Result := '8080';
+end;
+
+procedure InitializeWizard();
+begin
+  RolePage := CreateInputOptionPage(wpSelectDir,
+    'Server role  |  دور هذا الجهاز',
+    'Is this the main server, or a standby that copies the main server continuously?',
+    'Main server: all devices open the system from it.' + #13#10 +
+    'Standby server: receives every change from the main server within seconds (with all attachments) and is read-only until you promote it.',
+    True, False);
+  RolePage.Add('Main server  —  جهاز رئيسي');
+  RolePage.Add('Standby server  —  جهاز احتياطي يتزامن مع الرئيسي');
+  RolePage.SelectedValueIndex := 0;
+
+  DataPage := CreateInputDirPage(RolePage.ID,
+    'Data folder  |  مجلد البيانات',
+    'Where should the database, attachments and backups be kept?',
+    'Recommended: a disk OTHER than the Windows disk (' + SystemDrive() + '), so the data survives a Windows failure or reinstall. Only administrators and the system service can open this folder.',
+    False, '');
+  DataPage.Add('');
+  DataPage.Values[0] := DefaultDataDir();
+
+  PortPage := CreateInputQueryPage(DataPage.ID,
+    'Network  |  الشبكة',
+    'Port used by the other devices to open the system',
+    'Other computers and phones on the same network will open http://THIS-COMPUTER-IP:PORT');
+  PortPage.Add('Port:', False);
+  PortPage.Values[0] := '8080';
+
+  StandbyPage := CreateInputQueryPage(PortPage.ID,
+    'Connect to the main server  |  الربط بالجهاز الرئيسي',
+    'Address and pairing key of the main server',
+    'On the main server: Settings > Standby server > Enable. Copy its address and pairing key here.');
+  StandbyPage.Add('Main server address (example http://192.168.1.10:8080):', False);
+  StandbyPage.Add('Pairing key:', False);
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  // only our own pages (they come after the folder page): never read the folder before it is chosen
+  if (PageID <> RolePage.ID) and (PageID <> DataPage.ID) and (PageID <> PortPage.ID) and (PageID <> StandbyPage.ID) then
+    Exit;
+  if IsUpgrade() then
+    Result := True
+  else if (PageID = StandbyPage.ID) and (RolePage.SelectedValueIndex <> 1) then
+    Result := True;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  P: Integer;
+begin
+  Result := True;
+  if CurPageID = DataPage.ID then
+  begin
+    if UpperCase(ExtractFileDrive(DataPage.Values[0])) = SystemDrive() then
+      Result := MsgBox('The data folder is on the Windows disk (' + SystemDrive() + ').' + #13#10 +
+        'If Windows fails or is reinstalled the data may be lost. A second disk is strongly recommended.' + #13#10#13#10 +
+        'تحذير: البيانات على قرص ويندوز. يُنصح بقرص آخر.' + #13#10#13#10 + 'Continue anyway?',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+  end;
+  if CurPageID = PortPage.ID then
+  begin
+    P := StrToIntDef(Trim(PortPage.Values[0]), 0);
+    if (P < 1) or (P > 65535) then
+    begin
+      MsgBox('Enter a port number between 1 and 65535 (default 8080).', mbError, MB_OK);
+      Result := False;
+    end;
+  end;
+  if CurPageID = StandbyPage.ID then
+  begin
+    if (Trim(StandbyPage.Values[0]) = '') or (Length(Trim(StandbyPage.Values[1])) < 20) then
+    begin
+      MsgBox('Enter the main server address and its pairing key (from its Settings page).', mbError, MB_OK);
+      Result := False;
+    end;
+  end;
+end;
+
+function JsonEsc(S: String): String;
+begin
+  Result := S;
+  StringChangeEx(Result, '\', '\\', True);
+  StringChangeEx(Result, '"', '\"', True);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  DataDir, Ini, Port, Params: String;
+  Lines: TArrayOfString;
+  Code: Integer;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    Ini := IniPath();
+    if not IsUpgrade() then
+    begin
+      Port := GetPort('');
+      DataDir := DataPage.Values[0];
+      ForceDirectories(DataDir);
+      SetArrayLength(Lines, 7);
+      Lines[0] := '[server]';
+      Lines[1] := 'host = 0.0.0.0';
+      Lines[2] := 'port = ' + Port;
+      Lines[3] := 'data_dir = ' + DataDir;
+      Lines[4] := 'open_browser = no';
+      Lines[5] := 'ssl_cert =';
+      Lines[6] := 'ssl_key =';
+      SaveStringsToUTF8File(Ini, Lines, False);
+      if (RolePage.SelectedValueIndex = 1) and not FileExists(AddBackslash(DataDir) + 'replica.json') then
+      begin
+        SetArrayLength(Lines, 1);
+        Lines[0] := '{"role": "standby", "primary_url": "' + JsonEsc(Trim(StandbyPage.Values[0])) + '", "token": "' + JsonEsc(Trim(StandbyPage.Values[1])) + '"}';
+        SaveStringsToUTF8File(AddBackslash(DataDir) + 'replica.json', Lines, False);
+      end;
+    end
+    else
+    begin
+      Port := GetPort('');
+      DataDir := GetIniString('server', 'data_dir', ExpandConstant('{app}\data'), Ini);
+    end;
+    Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\installer\install-service.ps1') + '" -App "' +
+      ExpandConstant('{app}') + '" -Data "' + DataDir + '" -Port ' + Port;
+    WizardForm.StatusLabel.Caption := 'Starting the system service ...';
+    if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+      MsgBox('The program was installed, but the service did not start (code ' + IntToStr(Code) + ').' + #13#10 +
+        'See ' + ExpandConstant('{app}\install-info.txt') + ' and the data folder error.log.', mbError, MB_OK);
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    MsgBox('The program was removed. Your DATA FOLDER (database, attachments, backups) was kept and was NOT deleted.', mbInformation, MB_OK);
+end;

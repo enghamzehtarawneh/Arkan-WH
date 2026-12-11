@@ -1,0 +1,248 @@
+821|Labor
+822|Repaired parts installed
+823|Total machine cost
+824|Issue vouchers
+825|{0} different items
+826|Operation during the period
+827|from {0} to {1}
+828|Enter meter readings when issuing
+829|Cost per km
+830|Cost per operating hour
+831|Manufacturer
+832|Serial no.
+833|Current meter
+834|Monthly cost
+835|Breakdown by category
+836|Highest-cost parts
+837|Expense details (each line with its date, time, issuer and receiver)
+838|Repaired parts and tires installed on the machine
+839|Work orders during the period
+840|Times issued
+841|Labor & services
+842|Total cost
+843|Expense details
+844|Cost control dept.
+845|Project manager
+846|Machine expenses
+847|Plate
+848|Services
+849|Repaired parts
+850|Share %
+851|Operation
+852|Cost per hr/km
+853|Vouchers
+854|Group
+855|Total parts
+856|Services
+857|Machines ranked by cost
+858|With stock only
+859|Number of items
+860|Inventory value
+861|Value by category
+862|{0} items
+863|Brand
+864|On order
+865|Monthly consumption
+866|Suggested qty
+867|Estimated cost
+868|Create a purchase request with the suggested quantities
+869|Estimated order cost
+870|Last receipt
+871|Idle days
+872|Not issued for
+873|{0} days
+874|Tied-up value
+875|Not issued for {0} days
+876|Quantity consumed
+877|Machines
+878|Total consumption cost
+879|Machine type
+880|Net issued
+881|{0} lines
+882|By machine
+883|By category
+884|By receiver
+885|By issuer
+886|Received value
+887|By supplier
+888|Days overdue
+889|Not yet due
+890|1–30 days overdue
+891|31–60 days overdue
+892|61–90 days overdue
+893|Over 90 days overdue
+894|Total outstanding
+895|No.
+896|Downtime
+897|Orders
+898|Average completion time
+899|days
+900|Machine downtime hours
+901|By job type
+902|Technicians' completions
+903|Orders
+904|User
+905|Action
+906|Welcome {0}
+907|{0} active items
+908|Below reorder level
+909|{0} out of stock
+910|Items needing a purchase request
+911|Net issued this month
+912|{0} issue vouchers today
+913|Today's issue vouchers
+914|Open purchase requests
+915|{0} awaiting approval
+916|Unpaid invoices
+917|{0} overdue
+918|Open work orders
+919|Net cost of materials issued per month
+920|Highest-cost machines — last 30 days
+921|Compare machines
+922|Items below reorder level
+923|Purchase request for shortages
+924|Latest transactions
+925|All vouchers
+926|Invoices due soon
+927|No items below the reorder level
+928|Section not found
+929|(in liters/kg)
+930|Balance & consumption
+931|New item
+932|Quantity in store
+933|Stock value
+934|Consumption in the period
+935|Consumption cost
+936|Balances by original part number with equivalents breakdown
+937|Balances
+938|Consumption by machine
+939|Most consumed
+940|Consumption by machine and item
+941|Original no.
+942|Total balance
+943|Numbers & brands breakdown
+944|Current balances of all materials with equivalents
+945|Add item
+946|Import from Excel
+947|Part no., equivalent, name, model or location
+948|Below reorder level only
+949|Equivalent
+950|Item balances
+951|Item name (Arabic)
+952|Item name (English)
+953|Category / section
+954|Original part no. (if this item is an equivalent)
+955|e.g. a Fleetguard item equivalent to 1R-0750 → enter 1R-0750
+956|Other numbers for the same part (superseded)
+957|set
+958|L
+959|kg
+960|m
+961|barrel
+962|box
+963|Storage location (rack/bin)
+964|Compatible machines / models
+965|Reorder level
+966|Maximum level
+967|Opening balance
+968|Unit cost of the opening balance
+969|Active item
+970|Edit item
+971|Upload an Excel or CSV file with the list of machines. Columns are recognized by their names (machine no., type, model, plate…).
+972|Upload an Excel or CSV file with the list of materials. Columns are recognized by their names (part no., item name, category, quantity, cost…). Quantity and cost are recorded as an opening balance for new items only.
+973|Download a ready template
+974|Update the details of existing items (does not change balances)
+975|Import machines
+976|Import items
+977|Choose and upload the file
+978|New: {0} — updated: {1} — skipped: {2}
+979|Opening balances: {0} items
+980|Close
+981|Movement card
+982|Deactivate / delete
+983|Group balance with equivalents
+984|{0} equivalent numbers
+985|Reorder / maximum level
+986|On order (open purchase requests)
+987|Last purchase price
+988|Equivalents available for the same material
+989|Full movement card
+990|Latest purchase prices
+991|Item details
+992|Other numbers
+993|Compatible models
+994|Date added
+995|Deactivate the item, or delete it if it has no movements?
+996|Deleted
+997|Item deactivated
+998|Movement
+999|In
+1000|Out
+1001|Machine / supplier
+1002|All movements of a material by its number: opening balance, in, out, and the balance after each movement
+1003|Part no. (or scan the barcode)
+1004|Type the part number or name…
+1005|Pick the material first
+1006|Movement type
+1007|Done by
+1008|Movement value
+1009|Opening balance
+1010|Total in
+1011|Total out
+1012|Closing balance
+1013|Current value
+1014|Movements
+1015|Total
+1016|Heavy and support equipment, vehicles and cost centers
+1017|Add machine / vehicle
+1018|Search by number, plate, type or model
+1019|Machine no.
+1020|Make
+1021|Model
+1022|Working
+1023|Month cost
+1024|Year cost
+1025|Open orders
+1026|Dump truck
+1027|Wheel loader
+1028|Bulldozer
+1029|Grader
+1030|Excavator
+1031|Crane
+1032|Water tanker
+1033|Transport truck
+1034|Pickup
+1035|Staff bus
+1036|Small car
+1037|Power generator
+1038|Compressor
+1039|Cost center
+1040|Serial / chassis no. (S/N)
+1041|Site / project
+1042|Meter type
+1043|Operating hours
+1044|Kilometers
+1045|Current meter reading
+1046|Down for maintenance
+1047|Broken down
+1048|Out of service
+1049|Active machine
+1050|Edit machine
+1051|Expense report
+1052|This month's cost
+1053|This year's cost
+1054|Total since the start
+1055|Labor & services this year
+1056|Tires and parts currently mounted
+1057|Part
+1058|Since
+1059|Latest issue and return vouchers
+1060|All expenses
+1061|Tires and parts history on the machine
+1062|Monday
+1063|Tuesday
+1064|Wednesday
+1065|Thursday
+1066|Friday
+1067|Saturday
+1068|Sunday

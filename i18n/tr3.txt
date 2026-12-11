@@ -1,0 +1,270 @@
+551|Receipt voucher
+552|No linked receipt vouchers
+553|Amount
+554|Payment method
+555|Reference
+556|No payments
+557|Delete the payment?
+558|Bank transfer
+559|Cheque
+560|Cash
+561|Cheque / reference no.
+562|Payment registered
+563|Cancel the invoice?
+564|Work orders & job completions
+565|New work order
+566|Order no., machine, description or technician
+567|Order no.
+568|Technician
+569|Opened
+570|Completed
+571|Cost
+572|Edit work order
+573|Job type
+574|Description of the required work
+575|Technician(s)
+576|Completion & costs
+577|Labor hours
+578|Machine downtime hours
+579|Labor cost
+580|External services cost
+581|External service / workshop description
+582|Work done
+583|Issue materials for this order
+584|Purchase request for this order
+585|Start work
+586|Close as done
+587|Work Order
+588|Downtime hours
+589|External service
+590|Parts & materials
+591|Labor
+592|External services
+593|Total order cost
+594|Materials issued on this order
+595|Linked purchase requests
+596|No materials issued yet
+597|Close the work order as done
+598|Work order closed
+599|Materials issued
+600|Maintenance supervisor
+601|Full or cycle counts by category or location, with approval of differences
+602|New stocktake
+603|Stocktake no.
+604|Scope
+605|Counted
+606|Differences value
+607|Category (leave empty for all items)
+608|All categories
+609|Location starts with (optional)
+610|Include items with zero balance
+611|Save quantities
+612|Print count sheet
+613|Print differences report
+614|Approve & post differences
+615|Cancel stocktake
+616|Stocktake
+617|Adjustment voucher
+618|Search items
+619|Differences only
+620|Not counted only
+621|Blind count (hide system balance)
+622|There were movements on {0} item(s) after the stocktake started. The system balance shown is the current balance, and differences are calculated on it at the moment of approval.
+623|{0} not counted
+624|Items with differences
+625|Net value of differences
+626|Auto-saved
+627|Location
+628|System balance
+629|Counted quantity
+630|Difference
+631|Difference value
+632|Quantities saved
+633|The differences will be posted with an adjustment voucher and the balances updated.
+634|Note: {0} item(s) not counted will be treated as matching.
+635|Approved — {0} difference(s)
+636|Cancel the stocktake?
+637|Count Sheet
+638|Counter
+639|Observer
+640|Stocktake Differences Report
+641|Counted
+642|Registration
+643|Mounting
+644|Dismounting
+645|Sent for repair
+646|Back from repair
+647|Scrapping
+648|Every tire recorded by serial number: size, type, manufacture year, mounting and dismounting with the machine's hour meter
+649|Register new tires from stock
+650|Register a previously mounted tire
+651|New tires in stock (balance)
+652|Mounted on machines
+653|In store (registered)
+654|Scrapped
+655|Currently mounted
+656|In store & in repair
+657|Tire life & cost per hour
+658|Full register
+659|New tire balances
+660|Size
+661|Type / brand
+662|Manufacture year
+663|Condition
+664|Mount date
+665|Mount meter
+666|Cost per hour
+667|Mounted
+668|Running for {0} hours
+669|No mounted tires registered
+670|Average life and cost per hour by type and size
+671|Working hours per tire
+672|Count
+673|Currently mounted
+674|Scrapped
+675|Total working hours
+676|Average life of scrapped tires (hours)
+677|Total cost
+678|Tire register
+679|Item no.
+680|Reorder level
+681|Average cost
+682|You do not have permission to view this section
+683|Tire item (size)
+684|Type / brand / tread
+685|Manufacture year (or DOT)
+686|Serial numbers S/N (one per line)
+687|Book value (optional)
+688|Part description
+689|Serial number S/N (optional, one per line)
+690|Removed from machine (number)
+691|Machine meter at removal
+692|Removal date
+693|Removal reason
+694|Handed in by (technician)
+695|Condition
+696|Storage place
+697|Register a previously mounted tire or one from another source
+698|Register a used part
+699|Records the serial numbers of tires that are in the warehouse balance. When one is mounted on a machine, an issue voucher is created automatically and its cost is charged to the machine.
+700|Machine not found
+701|Registered: {0}
+702|Parts removed from machines: their source, condition, repair and re-installation
+703|Current
+704|Mounted
+705|Record no.
+706|Removed from
+707|Mounted on
+708|Repair costs
+709|Repair of parts and tires: workshop, job completion no., invoice, and life in hours after the repair (repair quality)
+710|Machine repair work orders
+711|Currently in repair
+712|Total repair costs
+713|Repair quality by workshop
+714|Workshop / supplier
+715|Repairs
+716|Failed after repair
+717|Average life after repair (hours)
+718|Still running
+719|Not installed yet
+720|Repair no.
+721|Part / tire
+722|Workshop
+723|Sent on
+724|Returned on
+725|Job completion no.
+726|Installed on
+727|Next failure meter
+728|Repair life
+729|Receive
+730|Repairs register & quality
+731|Receive from repair
+732|Result
+733|Repair cost
+734|Warranty
+735|If the invoice number, cost and a registered supplier are entered, the invoice is recorded automatically for follow-up. The repair cost is charged to the machine the part is later installed on.
+736|Mount on a machine
+737|Dismount from machine
+738|Tire
+739|Used part
+740|Total working hours
+741|of which {0} in the current mounting
+742|Repair costs
+743|Repair cost charged on mounting
+744|Current machine
+745|Place
+746|Event log
+747|Event
+748|Reason / note
+749|Machine (number or plate)
+750|Tire position
+751|Machine hour meter at mounting
+752|New tire: an issue voucher will be created automatically and its price charged to the machine.
+753|The repair cost {0} will be charged to the machine.
+754|Mounted
+755|Machine hour meter at dismounting
+756|Condition after dismounting
+757|Storage place
+758|Dismounted — working hours: {0}
+759|or the name of an unregistered workshop
+760|Expected return date
+761|What needs repairing
+762|Job completion no. (if any)
+763|Sent — {0}
+764|Scrap this part?
+765|Scrap reason
+766|Value of materials issued to external parties
+767|Unsettled recoverable amounts
+768|Lines
+769|Party
+770|Not settled
+771|Recovery
+772|Settled
+773|Materials issued to subcontractors or other projects — not charged to company machines
+774|Unsettled only
+775|By party
+776|Details
+777|Machine costs
+778|Machine expense report by number
+779|Everything issued to a machine: date and time, issuer and receiver, plus labor, services and cost per hour/km
+780|Machine cost comparison
+781|Machines ranked by total cost and cost per operating hour
+782|Inventory
+783|Balances & inventory value
+784|Balance and value of each item and the total per category
+785|Items below reorder level
+786|Shortages and suggested order quantities with equivalents balance
+787|Slow-moving items
+788|Items with stock that have not been issued for a while — tied-up value
+789|Item consumption
+790|Most consumed materials during a period
+791|Transactions
+792|Detailed issue report
+793|All issue and return lines, grouped by machine, category, receiver and issuer
+794|Receipts & purchases report
+795|Materials received by supplier and invoice
+796|Daily transactions
+797|All vouchers of a given day
+798|Purchasing & invoices
+799|Requests, their statuses and estimated value
+800|Invoices & payables aging
+801|Amounts due to suppliers by days overdue
+802|Maintenance
+803|Done and open, completion time, downtime hours, by type and technician
+804|Control
+805|Activity log
+806|Who did what and when
+807|Every report prints on the company letterhead and exports to Excel
+808|Item
+809|All movements of an item by its number with the running balance
+810|Show
+811|Show the report first
+812|Issued by
+813|Opened
+814|Completed
+815|Downtime (hrs)
+816|Record
+817|Part
+818|Repair cost charged
+819|Net parts & materials
+820|Issued {0} — returned {1}

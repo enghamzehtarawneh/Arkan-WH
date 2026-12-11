@@ -1,0 +1,270 @@
+1|km
+2|hr
+3|Cannot reach the server. Make sure the system window is still running on the server computer and that the network is connected.
+4|Session expired
+5|Could not read the file
+6|Confirm
+7|Cancel
+8|Save
+9|The field "{0}" is required
+10|No data
+11|Total
+12|Pending approval
+13|Approved
+14|Rejected
+15|Ordered from supplier
+16|Partially received
+17|Fully received
+18|Cancelled
+19|Open
+20|In progress
+21|Waiting for parts
+22|Done
+23|Unpaid
+24|Partially paid
+25|Paid
+26|Cancelled
+27|Counting
+28|Posted
+29|In store
+30|Mounted on a machine
+31|In repair
+32|Scrapped
+33|New
+34|Usable
+35|Needs repair
+36|Damaged / scrap
+37|Returned repaired
+38|Beyond repair
+39|Normal
+40|Urgent
+41|Emergency
+42|Receipt
+43|Issue
+44|Return
+45|Adjustment
+46|Opening balance
+47|External issue
+48|Subcontractor
+49|Another project
+50|Other party
+51|Heavy equipment
+52|Support equipment & vehicles
+53|Cost centers
+54|No results
+55|Balance
+56|Equivalents balance
+57|Change
+58|Type to search…
+59|The name will be recorded as typed
+60|System Administration
+61|Warehouse Management System
+62|Printed on {0} by {1}
+63|Loading…
+64|Delete
+65|No attachments
+66|Attach file
+67|Delete the attachment?
+68|File attached
+69|This month
+70|Last month
+71|Last 3 months
+72|This year
+73|Last year
+74|All
+75|Period
+76|From date
+77|To date
+78|Period: from {0} to {1}
+79|the start
+80|today
+81|Period: all transactions
+82|You do not have permission to open this page
+83|Page not found
+84|Daily operations
+85|Dashboard
+86|Issue materials
+87|Receive materials
+88|Return materials
+89|Vouchers
+90|Warehouse sections
+91|Filters
+92|Oils & greases
+93|Tires
+94|Spare parts
+95|Consumables
+96|Used parts
+97|Repairs
+98|All items
+99|Item movement card
+100|Stocktake
+101|Equipment & maintenance
+102|Machines & vehicles
+103|Work orders
+104|Purchasing & finance
+105|Purchase requests
+106|Invoices
+107|External issues
+108|Analysis
+109|Reports
+110|Eid Assistant
+111|Administration
+112|Employees & suppliers
+113|Users & permissions
+114|Settings & backups
+115|About & help
+116|Version
+117|Developed by
+118|Quick search: part no., item name, machine no. or plate, voucher no.…
+119|Arabic
+120|Font size
+121|Change password
+122|Log out
+123|Small
+124|Medium
+125|Large
+126|Extra large
+127|Monitoring mode: this device is view-only; transactions are made from the authorized warehouse computer.
+128|Items
+129|Machines
+130|Current password
+131|New password
+132|Confirm new password
+133|The passwords do not match
+134|Password changed
+135|Project Warehouse Management System
+136|Username
+137|Password
+138|Log in
+139|Forgot the developer account password?
+140|Recover developer account
+141|Enter the recovery key that was shown when the system was set up.
+142|Developer username
+143|Recovery key
+144|Password changed. Log in now.
+145|1) Developer account — system designer
+146|This account is protected; nobody but you can change it. You create all other users from it.
+147|Full name
+148|Password (at least 6 characters)
+149|Confirm password
+150|2) Company & project details
+151|Company name (Arabic)
+152|Company name (English)
+153|Project / site name
+154|e.g. Main quarry project
+155|Currency
+156|JOD
+157|SAR
+158|IQD
+159|AED
+160|EGP
+161|Decimal places
+162|Load demo data (6 months of transactions) to explore the system — can be wiped later
+163|First-time setup
+164|Start
+165|Complete the developer account details
+166|Setting up…
+167|Keep this recovery key somewhere safe (write it down or print it). It is only used if you forget the developer account password, and it will not be shown again.
+168|I saved the key somewhere safe
+169|Print
+170|Continue
+171|What did machine 777D-01 cost this month?
+172|Which items are below the reorder level?
+173|What is the balance of filter 1R-0750 and its equivalents?
+174|Issue 2 filters 1R-0750 to machine 777D-02, receiver Mohammad Al-Khatib
+175|Compare the trucks' costs this year
+176|Which invoices are overdue?
+177|Eid — Smart Assistant
+178|Ask about balances, costs and reports, or ask for an issue voucher to be prepared — nothing is executed until you confirm
+179|New chat
+180|The Eid assistant is not enabled. The developer enables it from Settings ← Eid smart assistant (Claude over the internet, or an offline local model such as Ollama).
+181|Type your question…
+182|Send
+183|Hi, I'm Eid, the warehouse assistant. How can I help?
+184|draft awaiting your confirmation
+185|Confirm & execute
+186|Done
+187|{0} executed as no. {1}
+188|Draft cancelled
+189|Eid is thinking…
+190|Master data used in vouchers
+191|Employees & technicians (receivers)
+192|Suppliers & workshops
+193|Categories & sections
+194|New category
+195|Category
+196|English name
+197|Section
+198|Name
+199|Job title
+200|Phone
+201|Status
+202|Active
+203|Suspended
+204|Supplier
+205|Contact
+206|Email
+207|Address
+208|New employee
+209|New supplier
+210|Mechanic
+211|Electrician
+212|Hydraulics technician
+213|Tire technician
+214|Maintenance supervisor
+215|Operator
+216|Driver
+217|Supplier / workshop name
+218|Notes
+219|Edit
+220|Add
+221|Saved
+222|Edit category
+223|Category name
+224|Warehouse section
+225|Create a user for each person and set exactly what they can do
+226|New user
+227|User management is available to the developer only, per the system settings.
+228|Type
+229|Permissions
+230|All permissions
+231|Created
+232|The developer account is protected
+233|Custom permissions
+234|New password (leave empty to keep it)
+235|Developer account — system designer: all permissions, and protected from changes by anyone else.
+236|User type (permission template)
+237|Account active
+238|Permissions
+239|The system administrator has all permissions automatically. Pick a template, then adjust it by ticking what you want.
+240|Users, settings and backups: system administrator and developer only.
+241|Edit user
+242|You are logged in as the developer — system designer
+243|Data protection & backups
+244|Backups are working correctly.
+245|Last backup
+246|{0} hours ago
+247|Database integrity
+248|Healthy
+249|Database size
+250|Database file
+251|Backups folder
+252|Excel copies folder
+253|Extra folder
+254|last copied
+255|Not set
+256|Extra backup folder outside this computer (USB drive / another disk / OneDrive or Google Drive folder)
+257|Automatic backup every (hours) when there are changes
+258|Save backup settings
+259|Back up now
+260|Download a full Excel copy now
+261|Open backups folder
+262|Restore from file
+263|Each backup is a zip file containing the database after an integrity check, plus an Excel copy that opens without the system. All backups of the last 2 days are kept, then one per day for 60 days, then one per month for 2 years. Do not put the database itself inside a cloud folder — only the extra folder.
+264|Backups
+265|Excel copies
+266|Operations devices (issuing from one device, the rest for monitoring)
+267|System address for other devices on the network
+268|This device
+269|Authorized for transactions
+270|Monitoring only

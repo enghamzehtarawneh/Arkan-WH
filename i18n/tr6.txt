@@ -1,0 +1,152 @@
+1331|Updated automatically from receipt vouchers
+1332|Invoice {0} is cancelled and cannot be linked to
+1333|Tax rate
+1334|Payment term
+1335|Created automatically from the receipt voucher
+1336|Choose the supplier
+1337|Invoice amount before tax
+1338|Invoice no. {0} is already registered for this supplier
+1339|Invoice not found
+1340|The invoice is cancelled
+1341|Duplicate invoice number for the same supplier
+1342|The invoice amount is less than the payments made on it
+1343|Payment amount
+1344|The payment amount must be greater than zero
+1345|The payment amount is more than the remaining balance of the invoice ({0})
+1346|Payment date
+1347|Payment not found
+1348|An invoice with payments cannot be cancelled. Delete the payments first.
+1349|Cancelled:
+1350|Preventive maintenance (PM)
+1351|Periodic inspection
+1352|Accident
+1353|Modification/improvement
+1354|External services cost
+1355|Describe the work done before closing the work order
+1356|The completion date is before the opening date
+1357|Work order opened
+1358|The machine of a work order that has materials issued on it cannot be changed
+1359|Category:
+1360|Location starts with:
+1361|Items with stock only
+1362|No items within the selected stocktake scope
+1363|{0} item(s) are in another open stocktake. Approve or cancel the open stocktake first.
+1364|Stocktake date
+1365|{0} ({1} items)
+1366|Stocktake not found
+1367|The stocktake is closed
+1368|The stocktake has already been approved or cancelled
+1369|Stocktake differences adjustment {0}
+1370|{0} — {1} difference(s)
+1371|This stocktake cannot be cancelled
+1424|Header row not found. The file must contain the columns: {0}
+1425|Could not read the file: {0}
+1426|Row {0}: {1}
+1427|Opening balances from file {0}
+1428|New {0}, updated {1}, errors {2}
+1432|New {0}, updated {1}
+1436|Meter in kilometers
+1442|Data
+1447|No item with this number
+1448|New from stock
+1449|Used (removed from a machine)
+1450|Front left
+1451|Front right
+1452|Rear left outer
+1453|Rear left inner
+1454|Rear right inner
+1455|Rear right outer
+1456|Spare
+1457|Normal wear
+1458|Cut / gash
+1459|Blowout
+1460|Sidewall damage
+1461|Seasonal change / moved to another machine
+1462|Maintenance
+1463|Invalid type
+1464|Choose the item or write the part description
+1465|Enter the serial number (S/N) of each tire
+1466|Serial number {0} is duplicated
+1467|Serial number {0} is already registered ({1} — {2})
+1468|Dismounted and returned to store
+1469|The warehouse balance of item {0} is only {1}, and {2} serial numbers are registered for it. Receive the quantity with a receipt voucher first.
+1470|Cannot mount: current status is "{0}"
+1471|The part's condition is "{0}" — send it for repair first
+1472|The machine is not active
+1473|The date is in the future
+1474|Machine meter at mounting
+1475|Choose the tire position on the machine
+1476|A tire is already mounted in this position ({0} — {1}). Dismount it first.
+1477|Mounting {0} {1}
+1478|Issued from stock with voucher {0}
+1479|{0} on {1} at {2}
+1480|The dismount meter ({0}) is less than the mount meter ({1})
+1481|The part is not mounted on a machine
+1482|{0} — {1} hours
+1483|Cannot send for repair: status "{0}"
+1484|Choose the workshop or repairer
+1485|Repair not found
+1486|The repair is already closed
+1487|Invalid result
+1488|The return date is before the sending date
+1489|Repair invoice {0} — {1} {2}
+1490|This operation cannot be cancelled
+1491|Only parts in the warehouse can be scrapped
+1492|The serial number is required for a tire
+1493|Invalid identifier
+1494|Not found
+1495|Internal error
+1496|Main computer (server)
+1497|The data is too large
+1498|Invalid data
+1499|Session expired, log in again
+1500|This device is for monitoring only. Transactions are made from the authorized warehouse computer.
+1501|Unsupported content type
+1502|Data conflict (the record may be a duplicate): {0}
+1503|The database is busy or an error occurred: {0}
+1504|Internal system error: {0}
+1505|Path not found
+1506|The system has already been set up
+1507|System setup
+1508|with demo data
+1509|Program files fingerprint approved
+1510|Incorrect username or password
+1511|Login
+1512|Warning: {0} program file(s) were modified since the developer's last approval
+1513|You do not have permission to view this voucher
+1514|Unknown action
+1515|Report not found
+1516|No columns to export
+1517|Report
+1518|Printed on: {0} — by: {1}
+1519|Import template {0}.xlsx
+1520|Invalid file
+1521|The file is empty
+1522|The file is larger than allowed ({0} MB)
+1523|Unknown import type
+1524|Invalid attachment entity
+1525|File type not allowed. Allowed: PDF, images, Excel, Word
+1526|Attachment not found
+1527|The attachment file is missing from the folder
+1528|Invalid conversation format
+1530|These settings are for the developer (system designer) only
+1531|Invalid device mode
+1532|Decimal places must be between 0 and 3
+1533|Invalid AI provider
+1534|Backup interval
+1535|The automatic backup interval must not exceed 168 hours
+1536|Choose a folder outside the system's data folder (preferably another disk, a USB drive or a cloud folder)
+1537|Cannot write to the folder "{0}": {1}
+1538|Settings changed
+1539|The device authorization code is invalid or expired. Ask the developer for a new code.
+1540|Operations device authorized: {0} ({1})
+1541|Device authorization revoked
+1542|Backup not found
+1543|File not found
+1544|Full warehouse data copy {0}.xlsx
+1545|Type the word "RESTORE" to confirm
+1546|Opening the folder only works on the computer running the system. Path: {0}
+1547|The logo must be a PNG or JPG image
+1549|Type the word "RESET" to confirm
+1550|System reset — backup: {0}
+1551|The old xls format is not supported. Save the file as xlsx or CSV from Excel and try again.

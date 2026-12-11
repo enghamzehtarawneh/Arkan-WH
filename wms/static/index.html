@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نظام إدارة المستودع — أركان</title>
+<link rel="icon" href="/logo.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#894945">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مستودع أركان">
+<link rel="stylesheet" href="/css/app.css?v=1.0.0-20261211">
+<link rel="stylesheet" href="/css/ux.css?v=1.0.0-20261211">
+</head>
+<body>
+<div id="auth" class="hidden"></div>
+<div id="app" class="hidden">
+  <aside id="side">
+    <div class="brand">
+      <img src="/logo.png" alt="">
+      <div><b>نظام إدارة المستودع</b><small id="brand-co"></small></div>
+    </div>
+    <nav id="nav"></nav>
+    <div class="side-foot" id="side-foot"></div>
+  </aside>
+  <div id="main-wrap">
+    <div id="topbar">
+      <header id="top">
+        <button class="btn ghost" id="menu-btn" aria-label="القائمة"></button>
+        <a class="top-brand" href="#/dashboard"><img src="/logo.png" alt=""><span><b id="tb-title">نظام إدارة المستودع</b><small id="tb-co"></small></span></a>
+        <div class="gsearch">
+          <input type="search" id="gsearch" placeholder="بحث سريع: رقم قطعة، اسم صنف، رقم آلية، رقم سند…" autocomplete="off">
+          <span id="gs-ic"></span>
+          <div class="gs-res hidden" id="gs-res"></div>
+        </div>
+        <div class="top-user">
+          <span id="top-cta"></span>
+          <div class="user-menu" id="user-menu"></div>
+        </div>
+      </header>
+      <nav id="topnav"></nav>
+    </div>
+    <div id="sys-warn"></div>
+    <main id="main"></main>
+  </div>
+</div>
+<div id="modals"></div>
+<div id="toasts"></div>
+<div id="tip"></div>
+<div id="print-area"></div>
+<script src="/js/i18n.js?v=1.0.0-20261211"></script>
+<script src="/js/core.js?v=1.0.0-20261211"></script>
+<script src="/js/pages-stock.js?v=1.0.0-20261211"></script>
+<script src="/js/pages-ops.js?v=1.0.0-20261211"></script>
+<script src="/js/pages-reports.js?v=1.0.0-20261211"></script>
+<script src="/js/pages-admin.js?v=1.0.0-20261211"></script>
+<script src="/js/pages-v11.js?v=1.0.0-20261211"></script>
+<script src="/js/pages-pm.js?v=1.0.0-20261211"></script>
+<script src="/js/pages-comp.js?v=1.0.0-20261211"></script>
+<script src="/js/pages-get.js?v=1.0.0-20261211"></script>
+<script src="/js/pages-tires.js?v=1.0.0-20261211"></script>
+<script src="/js/pages-notify.js?v=1.0.0-20261211"></script>
+<script src="/js/pages-oils.js?v=1.0.0-20261211"></script>
+<script src="/js/health.js?v=1.0.0-20261211"></script>
+<script src="/js/ux.js?v=1.0.0-20261211"></script>
+<script src="/js/boot.js?v=1.0.0-20261211"></script>
+</body>
+</html>

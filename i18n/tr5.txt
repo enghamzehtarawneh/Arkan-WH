@@ -1,0 +1,230 @@
+1092|Job description
+1093|Technician(s)
+1096|Part number is empty
+1097|No item matches "{0}"
+1098|More than one item matches "{0}": {1}
+1100|Machine number is empty
+1101|No machine matches "{0}"
+1102|More than one machine matches "{0}": {1}
+1103|Unknown tool: {0}
+1104|The user does not have permission for this operation
+1105|Error while running the tool: {0}
+1106|No voucher with this number
+1107|No supplier found with this name
+1108|Invalid quantity for item {0}
+1109|Insufficient stock for item {0} ({1}): available {2} {3}
+1110|No items
+1111|The receiver's name is required — ask the user for it
+1112|Work order {0} does not exist for this machine
+1113|The returned quantity is more than the net issued to this machine ({0})
+1114|Approximate cost
+1115|Linking an invoice number needs the supplier
+1116|Purchase request not found
+1117|Invalid quantity or price for item {0}
+1118|Material Receipt Voucher
+1119|Invalid quantity
+1120|The job description is required
+1121|The API key is invalid or not authorized ({0})
+1122|Model or URL not found — check the model name and server URL in Settings. {0}
+1123|The provider's usage limit was exceeded; try again shortly
+1124|Error from the AI service ({0}): {1}
+1125|Could not reach the AI service. Check the internet connection (or that Ollama is running if it is local). Details: {0}
+1126|The Eid smart assistant is not enabled. The developer enables it from: Settings ← Eid smart assistant.
+1127|Type your question
+1128|Done.
+1129|Enter the Claude API key in Settings ← Eid smart assistant
+1130|Set the local model name in Settings (e.g. qwen3:8b)
+1131|Unexpected response from the local server
+1132|Not a valid database file ({0})
+1133|Integrity check failed: {0}
+1134|The file does not contain the system tables ({0})
+1135|The backup did not pass the integrity check: {0}
+1141|Could not create the Excel copy: {0}
+1142|Could not copy to the extra folder ({0}): {1}
+1143|Could not create the Excel copy
+1144|Automatic backup failed: {0}
+1145|The zip file does not contain a database
+1146|The file is too large
+1147|Cannot restore: {0}
+1148|Database restored — safety copy before restore: {0}
+1149|The database integrity check found a problem — restore the latest good backup
+1150|No backup has been taken for more than two days
+1151|No extra backup folder outside this computer is set (USB drive, another disk or a cloud folder)
+1152|Full Excel copy of the Warehouse Management System
+1153|Backup date: {0}
+1154|Items & balances
+1155|Item name
+1156|Models
+1157|Equivalent numbers
+1158|All movements
+1159|All warehouse movements (receipt, issue, return, adjustment)
+1160|Hour meter
+1161|Cancelled by
+1162|Monthly machine expenses
+1163|Net cost of materials issued per machine by month
+1164|Machines, vehicles & cost centers
+1165|Meter unit
+1166|Active
+1167|Tire register (each tire by serial number)
+1168|Type/brand
+1169|Position on machine
+1170|Removed from
+1171|Registration date
+1172|Part/tire
+1173|Repair life (hours)
+1174|External service description
+1175|Parts cost
+1176|Purchase requests (one line per item)
+1177|Requested by
+1178|Received of it
+1179|Supplier invoices
+1180|Value of received materials
+1181|Invoice payments
+1182|Employees
+1183|Employees & technicians
+1184|Suppliers
+1185|Voucher
+1186|Attachments — files are kept in the data/attachments folder under the stored name
+1187|Original file name
+1188|Stored file name
+1189|Size (bytes)
+1190|Upload date
+1191|Uploaded by
+1192|Developed by: Eng. Hamzeh N. Tarawneh
+1193|General
+1194|View the dashboard
+1195|View costs, prices and financial values
+1196|Use the Eid smart assistant
+1197|Export to Excel
+1198|Items & inventory
+1199|View items, balances and the item card
+1200|Add and edit items and categories, import from Excel
+1201|View machines and cost centers
+1202|Add and edit machines
+1203|Warehouse transactions
+1204|Issue materials (issue voucher)
+1205|Receive materials (receipt voucher)
+1206|Return materials from a machine
+1207|Stock adjustment / write-off
+1208|View all vouchers
+1209|Cancel vouchers
+1210|Enter a voucher with an earlier date or time
+1211|View external issue vouchers and their report
+1212|Issue to a subcontractor or another project and settle the amounts
+1213|View purchase requests
+1214|Create, edit and follow up purchase requests
+1215|Approve or reject purchase requests
+1216|View invoices
+1217|Register and edit invoices and their attachments
+1218|Register and delete payments
+1219|View work orders
+1220|Open, update and close work orders
+1221|Tires, used parts & repairs
+1222|View the tire, used parts and repairs registers
+1223|Register, mount and dismount tires and parts, and send them for repair
+1224|Create stocktakes and enter counted quantities
+1225|Approve stocktakes and post differences
+1226|Reports & data
+1227|View reports
+1228|View the activity log
+1229|Manage employees and suppliers
+1230|System administrator
+1231|Project manager / supervisor
+1232|Storekeeper
+1233|Assistant storekeeper
+1234|Accountant
+1235|View only
+1236|Developer — system designer
+1237|Filters
+1238|Oils, Greases & Fluids
+1239|Engine Parts
+1240|Hydraulic System
+1241|Powertrain & Axles
+1242|Brakes
+1243|Electrical & Sensors
+1244|Ground Engaging Tools (GET)
+1245|Tires & Rims
+1246|Belts & Hoses
+1247|Bolts & Fasteners
+1248|The field "{0}" is required
+1250|Invalid value in "{0}"
+1251|"{0}" must not be less than {1}
+1252|"{0}" is required
+1253|Invalid format for "{0}" (YYYY-MM-DD)
+1254|"{0}" is invalid
+1255|Invalid time format
+1256|You do not have permission: {0}
+1257|or
+1258|This operation is for the system administrator only
+1259|This operation is for the developer (system designer) only
+1260|Incorrect username or recovery key
+1261|The developer password must be at least 6 characters
+1262|Developer account recovered with the recovery key
+1263|User management is available to the developer only (per the system settings)
+1264|The developer account is protected and can only be changed by its owner
+1265|Developer account edit
+1266|Invalid user type
+1267|User not found
+1268|You cannot remove the administrator role from, or disable, your own account
+1269|The password must be at least 4 characters
+1270|{0} — {1} — {2} permissions
+1271|The username is already taken
+1272|The current password is incorrect
+1273|The new password is too short
+1274|Category not found
+1275|The category already exists
+1276|A category linked to items cannot be deleted
+1277|Part number {0} already exists
+1278|Opening balance when the item was added
+1279|Item not found
+1280|Part number {0} is used by another item
+1281|An item with a non-zero balance cannot be deactivated. Issue or adjust the balance first.
+1282|Machine number {0} already exists
+1283|The supplier already exists
+1284|Unknown table
+1285|Record not found
+1286|Insufficient stock for item {0} - {1}: available {2} {3}, requested {4}
+1287|Voucher date
+1288|The voucher date cannot be in the future
+1289|You do not have permission to enter a voucher with an earlier date — it is recorded with today's date
+1290|Add at least one item
+1291|Too many lines
+1292|Pick the machine the cost will be charged to
+1293|Machine {0} is not active
+1294|Employee not found
+1295|Enter the receiver's name
+1296|The selected work order does not belong to this machine
+1297|The selected work order is cancelled
+1298|Choose the party type (subcontractor / another project / other party)
+1299|Supplier not found
+1300|Purchase request {0} has the status "{1}" and cannot be received against
+1301|Choose the supplier so the invoice number can be linked
+1302|Line {0} is invalid
+1303|Line {0}: choose the item
+1304|Quantity in line {0}
+1305|Line {0}: the adjustment quantity cannot be zero
+1306|Line {0}: the quantity must be greater than zero
+1307|Unit price in line {0}
+1308|Cannot return {0} of item {1}: only {2} net has been issued to this machine
+1309|Replaced with a new part — voucher {0}
+1310|{0} {1} — value {2}
+1311|Voucher not found
+1312|The voucher is already cancelled
+1313|An adjustment resulting from an approved stocktake cannot be cancelled
+1314|The issue voucher cannot be cancelled because a return voucher exists for the same items on this machine — cancel the return voucher first
+1315|Cancel {0}
+1316|Cannot cancel the voucher —
+1317|This voucher is not marked as recoverable
+1318|Settlement note
+1319|Invalid request lines
+1320|Line {0}: item not found
+1321|Line {0}: enter the item or a description
+1322|Estimated price in line {0}
+1323|Work order not found
+1324|Request date
+1325|Request created
+1326|Request not found
+1327|The request cannot be edited after it has been approved or rejected
+1328|Invalid status
+1329|The request status cannot change from "{0}" to "{1}"
+1330|Write the rejection reason
