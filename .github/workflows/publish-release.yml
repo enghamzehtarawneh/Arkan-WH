@@ -1,0 +1,83 @@
+# نشر إصدار للتثبيت — Publish an install package to GitHub Releases.
+# Runs only on demand (Actions tab → "نشر إصدار" → Run workflow), or when Claude
+# triggers it after Hamzeh says «انشره». It takes a zip that is already in
+# project-files/release/ on main, checks it, and attaches it to a Release.
+name: نشر إصدار (Publish release)
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "اسم الحزمة في project-files/release/ (فارغ = أحدث ArkanWarehouse-v*.zip)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick package
+        id: pick
+        run: |
+          set -euo pipefail
+          cd project-files/release
+          f="${{ inputs.file }}"
+          if [ -z "$f" ]; then
+            f=$(ls ArkanWarehouse-v*.zip | grep -v UNSIGNED | sort -V | tail -1)
+          fi
+          [ -f "$f" ] || { echo "::error::لم يُعثر على $f"; exit 1; }
+          ver=${f#ArkanWarehouse-v}; ver=${ver%.zip}
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+          echo "ver=$ver" >> "$GITHUB_OUTPUT"
+
+      - name: Check package (no keys, signed)
+        id: check
+        run: |
+          set -euo pipefail
+          z="project-files/release/${{ steps.pick.outputs.file }}"
+          if unzip -Z1 "$z" | grep -iE '\.key$|\.pem$|(^|/)\.env'; then
+            echo "::error::الحزمة تحتوي ملف مفتاح أو سر. أُوقف النشر."; exit 1
+          fi
+          if unzip -Z1 "$z" | grep -q 'MANIFEST.sig$'; then
+            echo "signed=موقّع ✅" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=غير موقّع ⚠️ (لا يقبله التحديث من داخل النظام)" >> "$GITHUB_OUTPUT"
+          fi
+          sha256sum "$z" | cut -d' ' -f1 > sha.txt
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ver="${{ steps.pick.outputs.ver }}"
+          f="${{ steps.pick.outputs.file }}"
+          tag="v$ver"
+          d=${ver#1.0.0-}; key="بناء ${d:0:4}-${d:4:2}-${d:6} ("
+          notes=$(awk -v k="$key" 'p && /▸/ {exit} index($0, k) {p=1; next} p' wms/CHANGELOG.txt | sed 's/^  //' | head -60)
+          cat > notes.md <<EOF
+          ## نظام إدارة المستودع — $ver
+
+          **الحالة:** ${{ steps.check.outputs.signed }}
+          **SHA-256:** \`$(cat sha.txt)\`
+
+          ### التثبيت أو التحديث
+          1. نزّل الملف \`$f\` من قسم Assets في الأسفل.
+          2. **جهاز جديد:** فكّ الضغط وشغّل \`START-Windows.bat\`.
+          3. **تحديث جهاز قائم:** من داخل النظام ← الإعدادات ← تحديث النظام ← ارفع الملف كما هو (دون فكّ الضغط).
+
+          ### ما الجديد
+          $notes
+          EOF
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "project-files/release/$f" --clobber
+            gh release edit "$tag" --notes-file notes.md --latest
+          else
+            gh release create "$tag" "project-files/release/$f" --title "Arkan WMS $ver" --notes-file notes.md --latest
+          fi
+          echo "Published $tag → https://github.com/${{ github.repository }}/releases/tag/$tag"
