@@ -1,0 +1,133 @@
+--- wms/app/core.py (db pack 1.0.0-20261210.2)
++++ wms/app/core.py (prototype)
+@@ -1161,23 +1161,28 @@
+             chunk = lids[i:i + 500]
+             for x in all_rows(conn, 'SELECT id, unit_cost, qty FROM voucher_lines WHERE id IN (%s)' % ','.join('?' * len(chunk)), chunk):
+                 line_cost[x['id']] = x
+-    lots, draws, cost, seen = [], {}, {}, {}
++    # السند الملغى = كأنه لم يكن: قيده الأصلي وقيد إلغائه يحملان نفس (voucher_id, line_id) فيُستبعدان معاً من الدفعات،
++    # فتُحسب كل الحركات اللاحقة من الدفعات الحقيقية فقط (مثل منطق الفاتورة المتأخرة).
++    seen_keys, void = {}, set()
++    for r in rows:
++        if r['voucher_id'] and r['line_id']:
++            k = (r['voucher_id'], r['line_id'])
++            if k in seen_keys:
++                void.add(k)
++            else:
++                seen_keys[k] = r
++    lots, draws, cost = [], {}, {}
+     lot_of_row = {}
++    short = []          # صادر سبق وارده بعد استبعاد ملغى: [رقم القيد، الكمية الناقصة] يُغطّى من أول دفعة لاحقة
+     q = 0.0
+     acc = {'head': 0}   # أول دفعة غير فارغة: كل ما قبلها فارغ، فلا حاجة للمرور عليه
+ 
+-    def put(i, k):
+-        lots[i]['remaining'] += k
+-        if i < acc['head']:
+-            acc['head'] = i
+-
+-    def take(n, prefer=None):
+-        """يسحب n من الدفعات (الدفعة المفضّلة أولاً ثم الأقدم) ويعيد قائمة (رقم الدفعة، الكمية، السعر)"""
++    def take(n):
++        """يسحب n من أقدم الدفعات ويعيد قائمة (رقم الدفعة، الكمية، السعر)"""
+         got = []
+         while acc['head'] < len(lots) and lots[acc['head']]['remaining'] <= EPS:
+             acc['head'] += 1
+-        order = ([prefer] if prefer is not None else []) + [i for i in range(acc['head'], len(lots)) if i != prefer]
+-        for i in order:
++        for i in range(acc['head'], len(lots)):
+             if n <= EPS:
+                 break
+             L = lots[i]
+@@ -1187,42 +1192,43 @@
+             L['remaining'] -= k
+             n -= k
+             got.append((i, k, L['unit_cost']))
+-        if n > EPS:      # رصيد سالب قديم: آخر سعر معروف
+-            last = lots[-1]['unit_cost'] if lots else 0.0
+-            got.append((None, n, last))
+-        return got
++        return got, n
++
++    def unit_cost_of(got, n_total, fallback):
++        return sum(k * uc for _, k, uc in got) / n_total if n_total > EPS else fallback
+ 
+     for r in rows:
+         cin, cout = float(r['qty_in'] or 0), float(r['qty_out'] or 0)
+         key = (r['voucher_id'], r['line_id'])
+-        orig = seen.get(key) if r['voucher_id'] and r['line_id'] else None
+         c = float(r['unit_cost'] or 0)
+-        if cin > EPS:
+-            if orig is not None and orig['dir'] == 'out':          # إلغاء صرف: تعود الكميات لدفعاتها
+-                for i, k, uc in orig['draws']:
+-                    if i is not None:
+-                        put(i, k)
+-                c = orig['cost']
+-            else:
+-                if r['vtype'] in ('IN', 'OPEN') and r['line_id'] in line_cost:
+-                    c = float(line_cost[r['line_id']]['unit_cost'] or 0)
+-                lots.append({'ledger_id': r['id'], 'ts': r['ts'], 'qty': cin, 'remaining': cin, 'unit_cost': c, 'vtype': r['vtype'],
+-                             'voucher_id': r['voucher_id'], 'voucher_no': r['vno'], 'date': r['vdate'] or (r['ts'] or '')[:10],
+-                             'invoice_id': r['invoice_id'], 'invoice_no': r['invoice_no'] or '', 'supplier': r['supplier'] or ''})
+-                lot_of_row[r['id']] = len(lots) - 1
+-                if orig is None and r['line_id']:
+-                    seen[key] = {'dir': 'in', 'lot': len(lots) - 1, 'cost': c}
++        if key in void:                                  # قيد ملغى أو قيد إلغائه: لا أثر على الدفعات
++            first = seen_keys[key]
++            if first['id'] != r['id']:
++                c = float(first['_new'][0]) if '_new' in first else float(first['unit_cost'] or 0)
++            q += cin - cout
++        elif cin > EPS:
++            if r['vtype'] in ('IN', 'OPEN') and r['line_id'] in line_cost:
++                c = float(line_cost[r['line_id']]['unit_cost'] or 0)
++            lots.append({'ledger_id': r['id'], 'ts': r['ts'], 'qty': cin, 'remaining': cin, 'unit_cost': c, 'vtype': r['vtype'],
++                         'voucher_id': r['voucher_id'], 'voucher_no': r['vno'], 'date': r['vdate'] or (r['ts'] or '')[:10],
++                         'invoice_id': r['invoice_id'], 'invoice_no': r['invoice_no'] or '', 'supplier': r['supplier'] or ''})
++            li = len(lots) - 1
++            lot_of_row[r['id']] = li
++            while short and lots[li]['remaining'] > EPS:  # تغطية صادر سابق لم تكفه الدفعات
++                s_ = short[0]
++                k = min(s_[1], lots[li]['remaining'])
++                lots[li]['remaining'] -= k
++                s_[1] -= k
++                draws[s_[0]].append((li, k, c))
++                if s_[1] <= EPS:
++                    short.pop(0)
+             q += cin
+         elif cout > EPS:
+-            if orig is not None and orig['dir'] == 'in':            # إلغاء وارد: يُخصم من دفعته نفسها بسعرها
+-                got = take(cout, orig['lot'])
+-                c = orig['cost']
+-            else:
+-                got = take(cout)
+-                c = sum(k * uc for _, k, uc in got) / cout
+-                if orig is None and r['line_id']:
+-                    seen[key] = {'dir': 'out', 'draws': got, 'cost': c}
+-                draws[r['id']] = got
++            got, left = take(cout)
++            draws[r['id']] = got
++            if left > EPS:
++                short.append([r['id'], left])
++            c = unit_cost_of(got, cout - left, lots[-1]['unit_cost'] if lots else c)
+             q -= cout
+         cost[r['id']] = c
+         while acc['head'] < len(lots) and lots[acc['head']]['remaining'] <= EPS:
+@@ -1232,6 +1238,18 @@
+         rem = sum(L['remaining'] for L in active if L['remaining'] > EPS)
+         unit_val = val / rem if rem > EPS else (lots[-1]['unit_cost'] if lots else c)
+         r['_new'] = (r6(c), r6(q) if abs(q) > 1e-7 else 0.0, r6(unit_val))
++    # الصادر الذي غُطّي لاحقاً: كلفته من الدفعات التي غطّته؛ وما بقي بلا دفعة (رصيد سالب قديم) بآخر سعر معروف
++    last = lots[-1]['unit_cost'] if lots else 0.0
++    open_short = {s_[0]: s_[1] for s_ in short}
++    for r in rows:
++        if r['id'] in draws:
++            got = draws[r['id']]
++            if r['id'] in open_short:
++                got.append((None, open_short[r['id']], last))
++            cout = float(r['qty_out'] or 0)
++            c = unit_cost_of(got, cout, last)
++            cost[r['id']] = c
++            r['_new'] = (r6(c),) + r['_new'][1:]
+     if write:
+         touched = set()
+         for r in rows:

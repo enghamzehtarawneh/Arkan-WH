@@ -1,0 +1,152 @@
+/* ==========================================================================
+   Arkan WMS — Design Tokens (معاينة 1.0.0-20261210)
+   ثلاث طبقات: Primitive ← Semantic ← Component
+   - ألوان أركان مستخرجة بتحليل بكسلات الشعار (wms/static/img/logo.png):
+     العنابي: #894945 (أكثر بكسل متكرر في العمود)  —  الكريمي: #F0E9C3 (خلفية الشعار)
+   - الأصفر الصناعي ضمن المدى المطلوب #FFC300…#FFCD11، والنص فوقه أسود دائماً.
+   - المسافات من نظام ui-ux-pro-max بكثافة 8/10 (Dense / Dashboard).
+   ========================================================================== */
+
+/* ---------- الخطوط المحلية (بلا اتصال بالإنترنت) ---------- */
+@font-face { font-family: "Plex Arabic"; font-weight: 400; font-display: swap; src: url(../fonts/PlexArabic-400-ar.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "Plex Arabic"; font-weight: 600; font-display: swap; src: url(../fonts/PlexArabic-600-ar.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "Plex Arabic"; font-weight: 700; font-display: swap; src: url(../fonts/PlexArabic-700-ar.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "Plex Arabic"; font-weight: 400; font-display: swap; src: url(../fonts/PlexArabic-400-lat.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: "Plex Arabic"; font-weight: 600; font-display: swap; src: url(../fonts/PlexArabic-600-lat.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: "Plex Arabic"; font-weight: 700; font-display: swap; src: url(../fonts/PlexArabic-700-lat.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: "Plex Mono"; font-weight: 500; font-display: swap; src: url(../fonts/IBMPlexMono-500.woff2) format("woff2"); }
+@font-face { font-family: "Plex Mono"; font-weight: 600; font-display: swap; src: url(../fonts/IBMPlexMono-600.woff2) format("woff2"); }
+
+/* ---------- 1) Primitive ---------- */
+:root {
+  /* أركان (من الشعار) */
+  --p-arkan-maroon: #894945;
+  --p-arkan-maroon-deep: #5C2F2C;   /* مشتق: نفس الصبغة، أغمق للوضع الداكن */
+  --p-arkan-maroon-light: #E3AFA9;  /* مشتق: نفس الصبغة، أفتح للنص على الداكن */
+  --p-arkan-cream: #F0E9C3;
+  /* الأصفر الصناعي */
+  --p-yellow-400: #FFCD11;
+  --p-yellow-500: #FFC300;
+  /* الفحمي / الغرافيتي */
+  --p-graphite-950: #111214;
+  --p-graphite-900: #1B1D20;
+  --p-graphite-850: #22252A;
+  --p-graphite-800: #2B2F35;
+  --p-graphite-700: #3A3F46;
+  --p-graphite-500: #5B6068;
+  --p-graphite-400: #767C85;
+  --p-graphite-300: #A8ACB2;
+  /* رمل الفوسفات والحجر */
+  --p-sand-50: #FFFDF7;
+  --p-sand-100: #F4F0E5;
+  --p-sand-200: #EAE3D1;
+  --p-sand-300: #D6CCB5;
+  --p-stone-500: #857C69;
+  --p-stone-600: #5F5849;
+  --p-stone-200: #D9D3C5;
+  --p-stone-300: #B0A99A;
+  /* الحالة (بعيدة عن أصفر الهوية) */
+  --p-green-700: #1B6E3E;  --p-green-100: #E1EFE4;  --p-green-300: #7DD3A0;  --p-green-950: #14301F;
+  --p-orange-700: #B04209; --p-orange-100: #FBE8D9; --p-orange-300: #FDA769; --p-orange-950: #3A2212;
+  --p-red-700: #B0241C;    --p-red-100: #FAE2DF;    --p-red-300: #F79A92;    --p-red-950: #3E1715;
+
+  /* المسافات (density 8: 2/4/8/12/16/24/32) */
+  --space-xs: 2px; --space-sm: 4px; --space-md: 8px; --space-lg: 12px;
+  --space-xl: 16px; --space-2xl: 24px; --space-3xl: 32px;
+  --radius-sm: 4px; --radius-md: 6px; --radius-pill: 999px;
+
+  /* الخطوط */
+  --font-body: "Plex Arabic", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  --font-num: "Plex Mono", "IBM Plex Mono", Consolas, "Courier New", monospace;
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14.5px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 26px;
+  --lh-body: 1.55; --lh-tight: 1.25;
+
+  /* الحركة */
+  --dur-fast: 120ms; --dur-base: 180ms; --ease: cubic-bezier(.2, .7, .3, 1);
+  /* الطبقات */
+  --z-sticky: 10; --z-drawer: 40; --z-toast: 100;
+}
+
+/* ---------- 2) Semantic — الوضع الفاتح (افتراضي) ---------- */
+:root {
+  --bg: var(--p-sand-100);
+  --surface: var(--p-sand-50);
+  --surface-2: var(--p-sand-200);
+  --border: var(--p-sand-300);
+  --border-strong: var(--p-stone-500);
+  --ink: var(--p-graphite-850);
+  --ink-2: var(--p-graphite-700);
+  --muted: var(--p-stone-600);
+
+  --accent: var(--p-yellow-400);
+  --accent-hover: var(--p-yellow-500);
+  --on-accent: var(--p-graphite-950);
+
+  --header: var(--p-arkan-maroon);
+  --on-header: var(--p-sand-50);
+  --header-muted: var(--p-arkan-cream);
+  --logo-plate: var(--p-arkan-cream);
+  --header-hover: rgba(255, 253, 247, .14);
+  --brand-text: var(--p-arkan-maroon);
+
+  --side: var(--p-graphite-850);
+  --side-2: var(--p-graphite-800);
+  --side-ink: var(--p-stone-200);
+  --side-muted: var(--p-stone-300);
+
+  --ok: var(--p-green-700);   --ok-bg: var(--p-green-100);
+  --warn: var(--p-orange-700); --warn-bg: var(--p-orange-100);
+  --bad: var(--p-red-700);     --bad-bg: var(--p-red-100);
+
+  --focus: var(--p-graphite-850);
+  --focus-halo: var(--p-yellow-400);
+  --scrim: rgba(17, 18, 20, .55);
+  --hazard: repeating-linear-gradient(-45deg, var(--p-yellow-400) 0 8px, var(--p-graphite-950) 8px 16px);
+  color-scheme: light;
+}
+
+/* ---------- 2b) Semantic — الوضع الداكن (فحمي مع لمسات صفراء) ---------- */
+[data-theme="dark"] {
+  --bg: var(--p-graphite-950);
+  --surface: var(--p-graphite-900);
+  --surface-2: var(--p-graphite-800);
+  --border: var(--p-graphite-700);
+  --border-strong: var(--p-graphite-400);
+  --ink: var(--p-sand-100);
+  --ink-2: var(--p-stone-200);
+  --muted: var(--p-graphite-300);
+
+  --header: var(--p-arkan-maroon-deep);
+  --on-header: var(--p-sand-50);
+  --header-muted: var(--p-arkan-cream);
+  --brand-text: var(--p-arkan-maroon-light);
+
+  --side: var(--p-graphite-900);
+  --side-2: var(--p-graphite-800);
+
+  --ok: var(--p-green-300);   --ok-bg: var(--p-green-950);
+  --warn: var(--p-orange-300); --warn-bg: var(--p-orange-950);
+  --bad: var(--p-red-300);     --bad-bg: var(--p-red-950);
+
+  --focus: var(--p-yellow-400);
+  --focus-halo: var(--p-graphite-950);
+  --scrim: rgba(0, 0, 0, .65);
+  color-scheme: dark;
+}
+
+/* ---------- 3) Component ---------- */
+:root {
+  --btn-h: 40px;               /* ≥ 24px WCAG 2.2، و≥ 44px على اللمس عبر media query */
+  --btn-primary-bg: var(--accent);
+  --btn-primary-bg-hover: var(--accent-hover);
+  --btn-primary-ink: var(--on-accent);
+  --input-h: 40px;
+  --input-border: var(--border-strong);
+  --table-head-bg: var(--surface-2);
+  --table-row-h: 44px;
+  --nav-active-bg: var(--accent);
+  --nav-active-ink: var(--on-accent);
+  --sidebar-w: 248px;
+  --header-h: 60px;
+}
+@media (pointer: coarse) { :root { --btn-h: 44px; --input-h: 44px; } }

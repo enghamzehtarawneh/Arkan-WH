@@ -1,18 +1,27 @@
 #!/usr/bin/env python3
-"""مزامنة ملفات المشروع مع GitHub — Mirror the repo (main) into Claude project files.
+"""مزامنة ملفات المشروع مع GitHub — keep Claude project files and the repo identical.
 
-Run from the repo root, on a clean checkout of main, after every merge:
-    python3 tools/sync_project_files.py [DEST]
-DEST defaults to /mnt/project-files/Arkan-WH
+Run from the repo root.
 
-- Copies every tracked file (git ls-files) to DEST and removes files in DEST
-  that are no longer tracked.
-- Refuses to run if any tracked file looks like a secret (*.key, .env, PEM,
-  or a single 64-hex line like arkan-release.key).
-- Verifies SHA-256 of every copied file and writes DEST/MANIFEST.sha256
-  (images: presence only, because project-files storage re-encodes them).
-- Warns about secret-looking files anywhere under the project-files root.
-Exit code 0 = mirror identical to the repo.
+  python3 tools/sync_project_files.py            # push: repo (main) -> project files
+  python3 tools/sync_project_files.py --collect  # pull: new/changed project files -> repo/project-files/
+  python3 tools/sync_project_files.py --root DIR # use another project-files root (tests)
+
+Mapping (repo -> project files root, default /mnt/project-files):
+  project-files/<path>          -> <root>/<path>          (training, reviews, previews, shots…)
+  handover/HANDOVER-AR.md       -> <root>/HANDOVER-AR.md
+  handover/PROJECT-INSTRUCTIONS.md -> <root>/PROJECT-INSTRUCTIONS.md
+  everything else               -> <root>/Arkan-WH/<path> (code mirror; stale files removed)
+
+Build archives (*.zip, *.patch, *.diff) are mirrored like any other project
+file (GitHub Releases uploads are blocked from Claude's sandbox). uploads/ is
+never collected.
+
+Safety: refuses if any tracked or collected file looks like a secret (*.key,
+.env, PEM, or a single 64-hex line like arkan-release.key), and warns about
+secret-looking files anywhere under the root. SHA-256 is verified for every
+file except images, which project-files storage re-encodes after upload
+(presence only). Exit 0 = identical.
 """
 import hashlib
 import os
@@ -21,12 +30,15 @@ import shutil
 import subprocess
 import sys
 
-DEFAULT_DEST = '/mnt/project-files/Arkan-WH'
+DEFAULT_ROOT = '/mnt/project-files'
+MIRROR = 'Arkan-WH'
+ASSETS = 'project-files/'
+ROOT_DOCS = {'handover/HANDOVER-AR.md': 'HANDOVER-AR.md',
+             'handover/PROJECT-INSTRUCTIONS.md': 'PROJECT-INSTRUCTIONS.md'}
 SECRET_NAME = re.compile(r'(\.key|\.pem|\.p12|\.pfx)$|(^|/)\.env(\.|$)', re.I)
 HEX64 = re.compile(rb'^\s*[0-9a-fA-F]{64}\s*$')
-# Claude project-files storage re-encodes images after upload, so their bytes
-# never match git. They are copied when missing and checked for presence only.
 IMAGES = re.compile(r'\.(png|jpe?g|gif|webp)$', re.I)
+NOT_COLLECTED = (MIRROR + '/', 'uploads/')
 
 
 def sha256(path):
@@ -50,83 +62,133 @@ def looks_secret(path, rel):
     return False
 
 
-def tracked_files(root):
-    out = subprocess.run(['git', '-C', root, 'ls-files', '-z'], check=True,
-                         capture_output=True).stdout
-    return sorted(p for p in out.decode('utf-8').split('\0') if p)
+def git(repo, *args):
+    return subprocess.run(['git', '-C', repo, *args], check=True,
+                          capture_output=True, text=True).stdout
 
 
-def scan_project_root(dest):
-    root = os.path.dirname(os.path.abspath(dest))
-    hits = []
-    for d, _, files in os.walk(root):
-        for n in files:
+def target(rel):
+    if rel.startswith(ASSETS):
+        return rel[len(ASSETS):]
+    if rel in ROOT_DOCS:
+        return ROOT_DOCS[rel]
+    return MIRROR + '/' + rel
+
+
+def same(a, b, rel):
+    if not os.path.exists(b):
+        return False
+    return IMAGES.search(rel) is not None or sha256(a) == sha256(b)
+
+
+def walk(root):
+    for d, _, names in os.walk(root):
+        for n in names:
             p = os.path.join(d, n)
-            if looks_secret(p, os.path.relpath(p, root)):
-                hits.append(p)
-    return hits
+            yield p, os.path.relpath(p, root).replace(os.sep, '/')
 
 
-def main():
-    repo = subprocess.run(['git', 'rev-parse', '--show-toplevel'], check=True,
-                          capture_output=True, text=True).stdout.strip()
-    dest = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else DEFAULT_DEST)
-    head = subprocess.run(['git', '-C', repo, 'rev-parse', '--short', 'HEAD'],
-                          check=True, capture_output=True, text=True).stdout.strip()
-    dirty = subprocess.run(['git', '-C', repo, 'status', '--porcelain'],
-                           check=True, capture_output=True, text=True).stdout.strip()
-    if dirty:
+def push(repo, root):
+    if git(repo, 'status', '--porcelain').strip():
         print('REFUSED: working tree has uncommitted changes. Commit/merge first.')
         return 2
-
-    files = tracked_files(repo)
+    head = git(repo, 'rev-parse', '--short', 'HEAD').strip()
+    files = sorted(p for p in git(repo, 'ls-files', '-z').split('\0') if p)
     bad = [f for f in files if looks_secret(os.path.join(repo, f), f)]
     if bad:
-        print('REFUSED: secret-looking files are tracked in git:')
-        for f in bad:
-            print('   ', f)
+        print('REFUSED: secret-looking files are tracked in git:\n    ' + '\n    '.join(bad))
         return 3
 
-    os.makedirs(dest, exist_ok=True)
-    wanted = set(files) | {'MANIFEST.sha256'}
+    mirror = os.path.join(root, MIRROR)
+    os.makedirs(mirror, exist_ok=True)
+    wanted = {target(f) for f in files} | {MIRROR + '/MANIFEST.sha256'}
     removed = 0
-    for d, dirs, names in os.walk(dest, topdown=False):
-        for n in names:
-            rel = os.path.relpath(os.path.join(d, n), dest).replace(os.sep, '/')
-            if rel not in wanted:
-                os.remove(os.path.join(d, n))
-                removed += 1
-        if d != dest and not os.listdir(d):
+    for p, rel in list(walk(mirror)):
+        if MIRROR + '/' + rel not in wanted:
+            os.remove(p)
+            removed += 1
+    for d, _, _ in sorted(os.walk(mirror), reverse=True):
+        if d != mirror and not os.listdir(d):
             os.rmdir(d)
 
-    copied = 0
-    lines = []
+    copied, lines, failed = 0, [], []
     for f in files:
-        src, dst = os.path.join(repo, f), os.path.join(dest, f)
-        digest = sha256(src)
-        if not os.path.exists(dst) or (not IMAGES.search(f) and sha256(dst) != digest):
+        src, dst = os.path.join(repo, f), os.path.join(root, target(f))
+        if not same(src, dst, f):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copyfile(src, dst)
             copied += 1
-        lines.append(f'{digest}  {f}')
-    with open(os.path.join(dest, 'MANIFEST.sha256'), 'w', encoding='utf-8') as m:
-        m.write(f'# Arkan-WH main @ {head}\n' + '\n'.join(lines) + '\n')
-
-    mismatched = [f for f in files if not os.path.exists(os.path.join(dest, f))
-                  or (not IMAGES.search(f) and sha256(os.path.join(dest, f)) != sha256(os.path.join(repo, f)))]
-    if mismatched:
-        print('FAILED: files differ after copy:', ', '.join(mismatched[:10]))
+        if not same(src, dst, f):
+            failed.append(f)
+        lines.append(f'{sha256(src)}  {target(f)}')
+    with open(os.path.join(mirror, 'MANIFEST.sha256'), 'w', encoding='utf-8') as m:
+        m.write(f'# Arkan-WH main @ {head} (paths relative to project-files root)\n'
+                + '\n'.join(lines) + '\n')
+    if failed:
+        print('FAILED: files differ after copy: ' + ', '.join(failed[:10]))
         return 1
 
-    warn = scan_project_root(dest)
-    print(f'OK  mirror of {head}: {len(files)} files, {copied} updated, {removed} removed -> {dest}')
-    if warn:
-        print('WARNING: secret-looking files in project files (delete them):')
-        for p in warn:
-            print('   ', p)
+    extra = [rel for _, rel in walk(root)
+             if not rel.startswith(NOT_COLLECTED) and rel not in wanted]
+    print(f'OK  {head}: {len(files)} files, {copied} updated, {removed} removed -> {root}')
+    if extra:
+        print(f'NOTE: {len(extra)} project file(s) not in git yet — run --collect, commit, PR:')
+        for rel in extra[:20]:
+            print('   ', rel)
+    return warn_secrets(root)
+
+
+def collect(repo, root):
+    tracked = set(p for p in git(repo, 'ls-files', '-z').split('\0') if p)
+    by_target = {target(f): f for f in tracked}
+    dirty = {l[3:] for l in git(repo, 'status', '--porcelain').splitlines() if l[:2] != '??'}
+    added, changed, bad, kept = [], [], [], []
+    for p, rel in walk(root):
+        if rel.startswith(NOT_COLLECTED):
+            continue
+        if looks_secret(p, rel):
+            bad.append(rel)
+            continue
+        src_rel = by_target.get(rel, ASSETS + rel)
+        dst = os.path.join(repo, src_rel)
+        if os.path.exists(dst):
+            if same(p, dst, rel):
+                continue
+            if src_rel in dirty:  # edited in the repo: never overwrite with project files
+                kept.append(src_rel)
+                continue
+            changed.append(src_rel)
+        else:
+            added.append(src_rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(p, dst)
+    if bad:
+        print('SKIPPED secret-looking files (delete them from project files):\n    ' + '\n    '.join(bad))
+    if kept:
+        print('KEPT repo version (uncommitted edits; project-files copy differs):\n    ' + '\n    '.join(kept))
+    print(f'COLLECTED: {len(added)} new, {len(changed)} changed. Review with git status, then commit + PR.')
+    for f in (added + changed)[:30]:
+        print('   ', f)
+    return 4 if bad else 0
+
+
+def warn_secrets(root):
+    hits = [p for p, rel in walk(root) if looks_secret(p, rel)]
+    if hits:
+        print('WARNING: secret-looking files in project files (delete them):\n    ' + '\n    '.join(hits))
         return 4
     return 0
 
 
+def main(argv):
+    root = DEFAULT_ROOT
+    if '--root' in argv:
+        root = argv[argv.index('--root') + 1]
+    root = os.path.abspath(root)
+    repo = subprocess.run(['git', 'rev-parse', '--show-toplevel'], check=True,
+                          capture_output=True, text=True).stdout.strip()
+    return collect(repo, root) if '--collect' in argv else push(repo, root)
+
+
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

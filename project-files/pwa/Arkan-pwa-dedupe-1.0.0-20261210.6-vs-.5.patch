@@ -1,0 +1,808 @@
+diff -ruN -x strings.tsv -x i18n.js a/README-PACK.txt b/README-PACK.txt
+--- a/README-PACK.txt	2026-12-10 17:08:57.944325447 +0000
++++ b/README-PACK.txt	2026-12-10 17:08:57.950185175 +0000
+@@ -1,7 +1,7 @@
+ حزمة مشروع نظام إدارة المستودع — للمتابعة في محادثة جديدة
+ wms/            الكود (نفس ما يُثبَّت)
+ tests/          اختبارات الخادم والنسخة الاحتياطية + tests/fixtures (ملفات Excel للاختبار)
+-tools/          اختبارات الواجهة (uitest.js, mcheck.js) واختبار التحديث (يولّد مفتاحاً تجريبياً، لا يحتاج المفتاح الحقيقي)
++tools/          اختبارات الواجهة (uitest.js, mcheck.js, pwatest.js للهاتف والانقطاع) واختبار التحديث (يولّد مفتاحاً تجريبياً، لا يحتاج المفتاح الحقيقي)
+ i18n/           أدوات الترجمة: python3 extract.py && python3 build.py
+ release-tools/  التوقيع — المفتاح الحقيقي غير موجود هنا عمداً، والتوقيع فقط عند رفعه من حمزة
+ handover/       HANDOVER-AR.md, PROJECT-INSTRUCTIONS.md, تقرير المراجعة
+diff -ruN -x strings.tsv -x i18n.js a/handover/HANDOVER-AR.md b/handover/HANDOVER-AR.md
+--- a/handover/HANDOVER-AR.md	2026-12-10 17:08:57.944155419 +0000
++++ b/handover/HANDOVER-AR.md	2026-12-10 17:08:57.950463321 +0000
+@@ -11,7 +11,7 @@
+   - `core.py` المنطق الأساسي (سندات، FIFO، طلبات الشراء والحجز، الكلف) — `web.py` المسارات/API — `db.py` قاعدة البيانات والترحيل — `agent.py` «عيد» — `scanner.py` الماسح (WIA عبر PowerShell) — `units.py` الإطارات والقطع المسلسلة — `demo.py` بيانات تجريبية — `backup.py` النسخ الاحتياطي — `config.py` (VERSION)
+ - الواجهة: Vanilla JS SPA بموجّه hash — `wms/static/js/` (core, pages-stock, pages-ops, pages-reports, pages-admin, i18n) و`static/css/app.css`
+ - الترجمة: `i18n/extract.py` و`build.py`
+-- الاختبارات: `tests/test_api.py` (API)، `tools/uitest.js` (واجهة عبر Playwright: `node uitest.js ar` و`en`)، `tools/test_updater.py`
++- الاختبارات: `tests/test_api.py` (API)، `tools/uitest.js` (واجهة عبر Playwright: `node uitest.js ar` و`en`)، `tools/pwatest.js` (PWA والانقطاع و375px)، `tools/test_updater.py`
+ 
+ ## 3) قواعد ثابتة (لا تُكسر)
+ - اسم المبرمج لا يظهر في المطبوعات وExcel (`maskDev` / `print_mask`) — **ما عدا** خانات التواقيع (اسمه على سطر «مدير الصيانة»).
+@@ -89,7 +89,7 @@
+ - الإرسال JSON إلى `ntfy_server` مع `Authorization: Bearer` اختياري. لا تُرسل أي قيم مالية.
+ - المسارات: `/api/notify/me` (+`/reset`, `/test`) و `/api/notify/settings` و `/api/notify/run` (مدير).
+ - الواجهة: `static/js/pages-notify.js` (قائمة المستخدم «التنبيهات على الهاتف» + بطاقة في الإعدادات).
+-- PWA: `static/manifest.webmanifest`, `static/sw.js` (لا يخزّن بيانات؛ صفحة `offline.html` فقط)، أيقونات `static/img/icon-*`. عامل الخدمة يحتاج https (Tailscale serve) أو localhost.
++- PWA: `static/manifest.webmanifest`, `static/sw.js` (يخزّن واجهة التطبيق فقط باسم رقم البناء منذ 20261210.6، ولا يخزّن أي بيانات `/api/`)، `offline.html` + `js/offline.js`، أيقونات `static/img/icon-*`. عامل الخدمة يحتاج https (Tailscale serve أو mkcert داخل الموقع) أو localhost.
+ - 2026-12-05: أنواع تنبيه إضافية في `collect()`: `pm` قبل `ntfy_pm_ahead` ساعة مع توفر مواد `pm.kit()`؛ `meters` بعد `ntfy_meter_days`؛ `sos` نتيجة متأخرة أو صيانة بلا عينة بعد `ntfy_sos_days` (ويُستخدم أيضاً في `pm.list_samples` لعلامة التأخر).
+ - `/api/pm/meters` ضمن `DEVICE_FREE`، وقائمة «تحديث العدادات» تظهر على الأجهزة غير المعتمدة (`hasPerm` و `anyDevice` في core.js).
+ 
+@@ -288,3 +288,12 @@
+ - `recompute_invoice`: قيمة المورد = مجموع سندات الإدخال − مجموع `landed_share` (التكاليف في المخزون وليست ديناً للمورد). الفاتورة بعملة واحدة وسعر واحد (`fx_check_invoice`).
+ - المسارات: `POST /api/invoices/:id/fx`، `POST /api/invoices/:id/charges`، `DELETE /api/invoice-charges/:id` (صلاحية invoices_manage). الواجهة: حقول العملة في سند الإدخال والفاتورة المتأخرة وتسجيل الفاتورة، وقسم «العملة وتكاليف الاستيراد» في صفحة الفاتورة (`invoiceFxBox` في `pages-ops.js`).
+ - الاختبارات: `python3 tests/test_fx.py` يُضاف إلى قائمة ما قبل التسليم (مثال الروبية 228.000، تكلفة متأخرة تصحح الصرف، تصحيح السعر، الإلغاء، fuzz حفظ القيمة). ومسار «flow IN foreign currency + import costs» في uitest.
++
++## 17) بناء 1.0.0-20261210.6 — الهاتف وضعف الشبكة + منع ازدواج الإدخال (2026-12-10)
++- **قرار حمزة:** الإدخال يبقى مشروطاً بالاتصال (لا حفظ دون اتصال). المستوى 2 (عرض بيانات قديمة) والمستوى 3 (طابور إدخال دون اتصال) مرفوضان حالياً. «أهم شيء منع الازدواج».
++- `app/web.py`: `static_body()` يرسل الملفات الثابتة مع ETag و304 وgzip، ويكتب رقم البناء مكان `__BUILD__` في `sw.js`.
++- `static/sw.js`: يخزّن ملفات `?v=` من `index.html` في `arkan-shell-<البناء>`؛ الصفحة من الشبكة أولاً، وعند الانقطاع `offline.html`. لا يلمس `/api/`.
++- `core.js`: شريط `#net-bar` (`netDown/netUp/netProbe`)، و`newRef()` (مرجع حفظ بـ getRandomValues، يعمل على http)، و`busyBtn()` لتعطيل الزر أثناء الإرسال.
++- **منع الازدواج:** جدول `request_refs(user_id, ref)` و`core.once()`. نموذج الزيوت و«لا يوجد تزويد» والعدادات ترسل `client_ref` ثابتاً حتى ينجح الحفظ. نفس المرجع ← يُعاد الرد الأول (`duplicate: true`) دون إدخال. نفس المرجع ببيانات مختلفة ← 409 `ref_changed`. يُحذف المرجع بعد 30 يوماً، ويُمسح مع «تصفير البيانات».
++- **السطر المطابق:** `oils.save_entries` يرفض (409 `dup_entry`) سطراً مطابقاً لسطر فعّال (اليوم، النقطة، الآلية، الحجرة، السائل، النوع، العداد، اللترات) إلا بـ `confirm_dup=1` بعد تأكيد المستخدم. `pm.save_readings` يتجاهل قراءة مطابقة لنفس الآلية واليوم (`same`).
++- الاختبارات: `test_api` (+7 فحوص dedupe)، `uitest` خطوة «انقطاع الرد بعد الحفظ ثم إعادة المحاولة» (ERR_FAILED في CONSOLE مقصود)، و`tools/pwatest.js`.
+diff -ruN -x strings.tsv -x i18n.js a/handover/PROJECT-INSTRUCTIONS.md b/handover/PROJECT-INSTRUCTIONS.md
+--- a/handover/PROJECT-INSTRUCTIONS.md	2026-12-10 17:08:57.944210119 +0000
++++ b/handover/PROJECT-INSTRUCTIONS.md	2026-12-10 17:08:57.950513461 +0000
+@@ -20,7 +20,8 @@
+ 2. `python3 tests/test_domain.py` و`python3 tests/test_security.py` و`python3 tests/test_fx.py` و`python3 tests/test_replica.py` و`python3 tools/test_updater.py` ← ALL PASSED
+ 3. `node tools/uitest.js ar` و`en` ← FAIL 0
+ 4. `node tools/mcheck.js` ← OK
+-5. التوقيع: `python3 release-tools/sign_release.py ArkanWarehouse <مسار المفتاح>`، ثم `zip`، ثم التحقق من عدم وجود أي ملف `.key` داخل الحزمة.
++5. `node tools/pwatest.js` ← FAIL 0 (الهاتف والانقطاع وPWA)
++6. التوقيع: `python3 release-tools/sign_release.py ArkanWarehouse <مسار المفتاح>`، ثم `zip`، ثم التحقق من عدم وجود أي ملف `.key` داخل الحزمة.
+ 
+ ## مفتاح التوقيع
+ - `arkan-release.key` **لا يُرفع إلى معرفة المشروع أبداً، ولا يُرسل لأحد.**
+diff -ruN -x strings.tsv -x i18n.js a/i18n/tm.json b/i18n/tm.json
+--- a/i18n/tm.json	2026-12-10 17:08:57.948190043 +0000
++++ b/i18n/tm.json	2026-12-10 17:08:57.950641956 +0000
+@@ -1,4 +1,13 @@
+ {
++"يوجد سطر مطابق محفوظ مسبقاً لنفس اليوم والنقطة: %s": "A matching line is already saved for the same day and point: {0}",
++"هل هذا تزويد ثانٍ فعلاً وليس نفس السطر؟": "Is this really a second top-up and not the same line?",
++"نعم، تزويد ثانٍ": "Yes, a second top-up",
++"هذا الحفظ وصل إلى الخادم سابقاً ثم تغيّرت البيانات. حدّث الصفحة لترى ما حُفظ، ثم أدخل التعديل من جديد.": "This save already reached the server and the data has changed since. Refresh the page to see what was saved, then enter your change again.",
++"%s — %s — %s لتر": "{0} — {1} — {2} L",
++"مرجع الحفظ غير صالح": "Invalid save reference",
++"غير متصل بالخادم. لن يُحفظ أي إدخال حتى يعود الاتصال.": "Not connected to the server. Nothing will be saved until the connection is back.",
++"إعادة المحاولة": "Retry",
++"عاد الاتصال بالخادم": "Connection to the server restored",
+ " أيام": " days",
+ " يوم": " days",
+ " يوماً": " days",
+diff -ruN -x strings.tsv -x i18n.js a/tests/test_api.py b/tests/test_api.py
+--- a/tests/test_api.py	2026-12-10 17:08:57.947357976 +0000
++++ b/tests/test_api.py	2026-12-10 17:08:57.952408164 +0000
+@@ -983,6 +983,35 @@
+ smy2 = call(admin, 'GET', '/api/oils/summary')
+ pt2 = [p for p in smy2['points'] if p['id'] == p14['id']][0]['fluids'][0]
+ check(abs(pt2['closing_l'] - (627 - 140 - 140)) < 1e-6, 'cancelled line returns litres to point balance')
++# ---- منع ازدواج الحفظ: مرجع الحفظ (client_ref) + كشف السطر المطابق
++_db = {'point_id': p14['id'], 'date': '2026-01-02', 'rows': [{'machine_id': om_m['id'], 'compartment': 'المحرك', 'fluid_id': f40['id'], 'liters': 5, 'kind': 'topup'}]}
++_cnt = lambda: len([e for e in call(admin, 'GET', '/api/oils/entries?machine_id=%d' % om_m['id']) if e['date'] == '2026-01-02' and e.get('status', 'active') == 'active'])
++r1 = call(admin, 'POST', '/api/oils/entries', dict(_db, client_ref='ref-oil-0001'))
++r2 = call(admin, 'POST', '/api/oils/entries', dict(_db, client_ref='ref-oil-0001'))
++check(r1['saved'] == 1 and r2.get('duplicate') and r2['ids'] == r1['ids'] and _cnt() == 1, 'dedupe: same save ref sent twice is stored once')
++e3 = call(admin, 'POST', '/api/oils/entries', dict(_db, client_ref='ref-oil-0001', rows=[dict(_db['rows'][0], liters=6)]), expect=409)
++check(e3.get('code') == 'ref_changed' and _cnt() == 1, 'dedupe: same ref with changed data is refused (409)')
++e4 = call(admin, 'POST', '/api/oils/entries', dict(_db, client_ref='ref-oil-0002'), expect=409)
++check(e4.get('code') == 'dup_entry' and _cnt() == 1, 'dedupe: identical line in a new save needs confirmation')
++r5 = call(admin, 'POST', '/api/oils/entries', dict(_db, client_ref='ref-oil-0003', confirm_dup=1))
++check(r5['saved'] == 1 and _cnt() == 2, 'dedupe: confirmed second top-up is saved')
++call(admin, 'POST', '/api/oils/entries', dict(_db, client_ref='bad ref!'), expect=400)
++nn1 = call(admin, 'POST', '/api/oils/none', {'point_id': p14['id'], 'date': '2026-01-03', 'client_ref': 'ref-none-0001'})
++nn2 = call(admin, 'POST', '/api/oils/none', {'point_id': p14['id'], 'date': '2026-01-03', 'client_ref': 'ref-none-0001'})
++check(nn1.get('ok') and nn2.get('duplicate'), 'dedupe: "no top-up today" with the same ref')
++with db.read() as _c:
++    _hm = _c.execute('SELECT hour_meter FROM machines WHERE id=?', (om_m['id'],)).fetchone()[0] or 0
++    _n0 = _c.execute('SELECT COUNT(*) FROM meter_readings WHERE machine_id=?', (om_m['id'],)).fetchone()[0]
++_rd = {'readings': [{'machine_id': om_m['id'], 'reading': _hm + 50, 'date': '2026-01-04'}]}
++m1 = call(admin, 'POST', '/api/pm/meters', dict(_rd, client_ref='ref-mtr-0001'))
++m2 = call(admin, 'POST', '/api/pm/meters', dict(_rd, client_ref='ref-mtr-0001'))
++m3 = call(admin, 'POST', '/api/pm/meters', dict(_rd, client_ref='ref-mtr-0002'))
++with db.read() as _c:
++    _n1 = _c.execute('SELECT COUNT(*) FROM meter_readings WHERE machine_id=?', (om_m['id'],)).fetchone()[0]
++check(m1['saved'] == 1 and m2.get('duplicate') and m3['saved'] == 0 and m3['same'] == 1 and _n1 == _n0 + 1, 'dedupe: meter reading stored once (same ref, then same value)')
++with db.read() as _c:
++    _rr = _c.execute("SELECT COUNT(*) FROM request_refs WHERE ref LIKE 'ref-%'").fetchone()[0]
++check(_rr == 5, 'dedupe: only successful saves keep their ref (%d)' % _rr)
+ from app import notify as _nt
+ with db.read() as _c:
+     _al = _nt.collect(_c, __import__('datetime').datetime(2026, 12, 22, 10, 5))
+diff -ruN -x strings.tsv -x i18n.js a/tools/pwatest.js b/tools/pwatest.js
+--- a/tools/pwatest.js	1970-01-01 00:00:00.000000000 +0000
++++ b/tools/pwatest.js	2026-12-10 17:08:57.953380156 +0000
+@@ -0,0 +1,109 @@
++/* اختبار PWA والعمل عند انقطاع الاتصال على الهاتف — node tools/pwatest.js  ← يجب أن يطبع FAIL 0
++   يفحص: manifest والأيقونات، ETag/304/gzip، عامل الخدمة وتخزين واجهة التطبيق، شريط «غير متصل»،
++   صفحة offline.html وزرّها تحت CSP، وعدم تجاوز عرض الشاشة (375px) في كل صفحات القائمة. */
++const { chromium } = require('playwright'); const { spawn } = require('child_process'); const fs = require('fs');
++const PORT = 8815, L = 'http://localhost:' + PORT;   // localhost = سياق آمن، فيعمل عامل الخدمة دون https
++let ok = 0, fail = 0;
++const t = (name, cond, extra) => { if (cond) { ok++; console.log('ok  ', name); } else { fail++; console.log('FAIL', name, extra === undefined ? '' : JSON.stringify(extra)); } };
++const get = async (u, o) => { const r = await fetch(u, o); r.body_ = Buffer.from(await r.arrayBuffer()); return r; };
++const sleep = ms => new Promise(r => setTimeout(r, ms));
++(async () => {
++  const VERSION = /VERSION = '([^']+)'/.exec(fs.readFileSync('/home/claude/wms/app/config.py', 'utf8'))[1];
++  try { await fetch(L + '/sw.js'); console.log('FAIL port ' + PORT + ' already in use by another server — stop it first'); process.exit(1); } catch (e) { }
++  fs.rmSync('/tmp/pwat', { recursive: true, force: true }); fs.mkdirSync('/tmp/pwat');
++  const srv = spawn('python3', ['/home/claude/wms/server.py', '--no-browser'], { env: { ...process.env, WMS_DATA: '/tmp/pwat', WMS_PORT: String(PORT), WMS_NOTIFY_DELAY: '9999' } });
++  let browser;
++  try {
++    for (let i = 0; i < 80; i++) { try { if ((await get(L + '/api/me')).status !== 503) break; } catch (e) { } await sleep(250); }   // الخادم جاهز عندما تُنشأ قاعدة البيانات
++    let su; for (let i = 0; i < 40; i++) { su = await get(L + '/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ full_name: 'Dev', username: 'dev', password: 'dev1234567', demo: 1 }) }); if (su.status !== 503) break; await sleep(250); }
++    t('setup demo data', su.status === 200, su.status + ' ' + su.body_.toString().slice(0, 200));
++
++    /* 1) manifest والأيقونات */
++    const man = await (await fetch(L + '/manifest.webmanifest')).json();
++    t('manifest: name/short_name/start_url/display', man.name && man.short_name && man.start_url && man.display === 'standalone');
++    const sizes = man.icons.map(i => i.sizes); t('manifest: icons 192 + 512 + maskable', sizes.includes('192x192') && sizes.includes('512x512') && man.icons.some(i => i.purpose === 'maskable'));
++    for (const ic of man.icons) t('icon reachable ' + ic.src, (await get(L + ic.src)).status === 200);
++
++    /* 2) ETag و 304 و gzip */
++    const idx = await (await fetch(L + '/index.html')).text();
++    const assets = [...idx.matchAll(/(?:src|href)="(\/[^"]+\?v=[^"]+)"/g)].map(m => m[1]);
++    t('index: all assets carry ?v=' + VERSION, assets.length > 10 && assets.every(a => a.endsWith('?v=' + VERSION)), assets.filter(a => !a.endsWith(VERSION)));
++    const r1 = await fetch(L + '/js/core.js?v=' + VERSION, { headers: { 'Accept-Encoding': 'gzip' } });
++    const et = r1.headers.get('etag'); await r1.arrayBuffer();
++    t('static: ETag present', !!et);
++    t('static: gzip for JS', r1.headers.get('content-encoding') === 'gzip');
++    const r2 = await get(L + '/js/core.js?v=' + VERSION, { headers: { 'If-None-Match': et, 'Accept-Encoding': 'gzip' } });
++    t('static: If-None-Match → 304', r2.status === 304, r2.status);
++    const png = await get(L + '/img/icon-192.png', { headers: { 'Accept-Encoding': 'gzip' } });
++    t('static: no gzip for PNG', !png.headers.get('content-encoding'));
++    const swTxt = await (await fetch(L + '/sw.js')).text();
++    t('sw.js: build number injected', swTxt.includes("'" + VERSION + "'") && !swTxt.includes("'__BUILD__'"));
++    const api = await get(L + '/api/me');
++    t('api: never cacheable (no-store)', api.headers.get('cache-control') === 'no-store');
++
++    /* 3) الهاتف: عامل الخدمة وتخزين الواجهة */
++    browser = await chromium.launch();
++    const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
++    const pg = await ctx.newPage();
++    const errs = []; pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); pg.on('pageerror', e => errs.push('pageerror: ' + e.message));
++    const csp = () => errs.filter(e => /Content Security Policy|Refused to/i.test(e));
++    await pg.goto(L + '/'); await pg.waitForTimeout(1200);
++    await pg.fill('input[type=text], input[autocomplete=username]', 'dev').catch(() => { }); await pg.fill('input[type=password]', 'dev1234567'); await pg.keyboard.press('Enter');
++    await pg.waitForFunction(() => App.user, null, { timeout: 15000 }).catch(async e => { await pg.screenshot({ path: '/tmp/pwa-login.png' }); console.log(errs.slice(0,5)); throw e; });
++    await pg.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.active); }, null, { timeout: 15000 }).catch(() => { });
++    t('sw: registered and active', await pg.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.active); }));
++    const cached = await pg.evaluate(async v => { const c = await caches.open('arkan-shell-' + v); return (await c.keys()).map(r => new URL(r.url).pathname + new URL(r.url).search); }, VERSION);
++    t('sw: shell cache named by build', cached.length > 0, cached.length);
++    t('sw: every ?v= asset precached', assets.every(a => cached.includes(a)), assets.filter(a => !cached.includes(a)));
++    t('sw: offline page precached', cached.includes('/offline.html') && cached.includes('/js/offline.js'));
++    const oldCaches = await pg.evaluate(async v => (await caches.keys()).filter(k => k.startsWith('arkan-shell-') && k !== 'arkan-shell-' + v), VERSION);
++    t('sw: no stale shell caches', oldCaches.length === 0, oldCaches);
++    let fromNet = 0, fromSW = 0, apiFromSW = 0;
++    pg.on('response', r => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/')) { if (r.fromServiceWorker()) apiFromSW++; return; } if (u.search.startsWith('?v=')) { if (r.fromServiceWorker()) fromSW++; else fromNet++; } });
++    await pg.reload(); await pg.waitForFunction(() => App.user, null, { timeout: 15000 }); await pg.waitForTimeout(800);
++    t('reload: shell served by SW, not network', fromSW >= assets.length && fromNet === 0, { fromSW, fromNet });
++    t('reload: API never served from SW cache', apiFromSW === 0, apiFromSW);
++
++    /* 4) انقطاع أثناء العمل: شريط «غير متصل» ثم عودة الاتصال */
++    await ctx.setOffline(true);
++    await pg.evaluate(() => { location.hash = '#/inventory'; }); await pg.waitForTimeout(1500);
++    t('offline: net bar shown', await pg.isVisible('#net-bar'));
++    t('offline: net bar text translated/non-empty', ((await pg.textContent('#net-bar')) || '').length > 20);
++    await pg.screenshot({ path: '/tmp/pwa-netbar-375.png' });
++    await pg.click('#net-bar button'); await pg.waitForTimeout(600);
++    t('offline: Retry while still offline keeps the bar', await pg.isVisible('#net-bar'));
++    await ctx.setOffline(false); await pg.waitForTimeout(1500);
++    t('online: net bar removed automatically', !(await pg.isVisible('#net-bar')));
++    t('online: body class cleared', !(await pg.evaluate(() => document.body.classList.contains('net-off'))));
++
++    /* 5) فتح النظام وهو مقطوع: صفحة offline.html تعمل تحت CSP */
++    await ctx.setOffline(true);
++    await pg.reload().catch(() => { }); await pg.waitForTimeout(1200);
++    t('offline reload: offline page shown', /No connection/.test(await pg.title()), await pg.title());
++    t('offline page: icon loads from cache', await pg.evaluate(() => { const i = document.querySelector('img'); return !!(i && i.complete && i.naturalWidth > 0); }));
++    await pg.screenshot({ path: '/tmp/pwa-offline-375.png' });
++    await pg.click('#retry'); await pg.waitForTimeout(600);
++    t('offline page: Retry while offline stays on page', /No connection/.test(await pg.title()));
++    await ctx.setOffline(false); await pg.waitForTimeout(3000);
++    t('offline page: returns to the app when the network is back', !/No connection/.test(await pg.title()), await pg.title());
++    t('no CSP violations', csp().length === 0, csp().slice(0, 3));
++
++    /* 6) كل صفحات القائمة على 375px: لا تمرير أفقي ولا أخطاء JS */
++    await pg.waitForFunction(() => App.user, null, { timeout: 15000 });
++    const routes = await pg.evaluate(() => [...new Set([...document.querySelectorAll('#nav a[href^="#/"]')].map(a => a.getAttribute('href')))]);
++    t('nav routes found', routes.length >= 10, routes.length);
++    const wide = [], jsErr = [];
++    for (const r of routes) {
++      const before = errs.length;
++      await pg.evaluate(h => { location.hash = h; }, r); await pg.waitForTimeout(700);
++      const [sw, iw] = await pg.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
++      if (sw > iw + 1) wide.push(r + ' ' + sw);
++      errs.slice(before).filter(e => /pageerror|TypeError|ReferenceError/.test(e)).forEach(e => jsErr.push(r + ' ' + e));
++    }
++    t('375px: no horizontal overflow on ' + routes.length + ' routes', wide.length === 0, wide);
++    t('375px: no JS errors on routes', jsErr.length === 0, jsErr.slice(0, 3));
++  } catch (e) { fail++; console.log('FAIL exception', e.message); }
++  finally { if (browser) await browser.close(); srv.kill(); }
++  console.log('\nOK ' + ok + ' FAIL ' + fail);
++  process.exit(fail ? 1 : 0);
++})();
+diff -ruN -x strings.tsv -x i18n.js a/tools/uitest.js b/tools/uitest.js
+--- a/tools/uitest.js	2026-12-10 17:08:57.947762371 +0000
++++ b/tools/uitest.js	2026-12-10 17:08:57.953479533 +0000
+@@ -186,6 +186,20 @@
+     const n = await page.locator('#oe-list tbody tr').count(); if (n < 1) throw new Error('oil entry not saved: ' + (await page.locator('#oe-err').textContent()));
+     await shot('o8-oil-saved', 1); await nav('/oils'); await page.waitForSelector('#oil-sum'); await shot('o9-oils-after', 1);
+   });
++  await step('flow oils: response lost after saving, retry is stored once', async () => {
++    await nav('/oils/entry'); const n0 = await page.locator('#oe-list tbody tr').count(); const r0 = page.locator('#oe-rows tr').first();
++    await pick('#oe-rows tr:first-child .oe-m', '777D-01'); await sleep(300);
++    await r0.locator('.oe-c').fill('المحرك'); await r0.locator('.oe-c').dispatchEvent('change'); await r0.locator('.oe-l').fill('3');
++    let hit = 0;   // أول حفظ يصل الخادم ويُحفظ، ثم «تنقطع الشبكة» قبل وصول الرد للمتصفح
++    await page.route('**/api/oils/entries', async route => { if (route.request().method() !== 'POST' || hit++) return route.continue(); await route.fetch(); await route.abort('failed'); });
++    await page.locator('#oe-save').click(); await sleep(800);
++    if (hit !== 1) throw new Error('first save not intercepted');
++    const again = page.waitForResponse(r => r.url().endsWith('/api/oils/entries') && r.request().method() === 'POST');
++    await page.locator('#oe-save').click(); const body = await (await again).json(); await sleep(600); await settled();
++    await page.unroute('**/api/oils/entries');
++    if (!body.duplicate) throw new Error('retry was not recognised as the same save: ' + JSON.stringify(body));
++    const n1 = await page.locator('#oe-list tbody tr').count(); if (n1 !== n0 + 1) throw new Error('expected ' + (n0 + 1) + ' lines, got ' + n1);
++  });
+   await step('menu: oils section with 5 pages', async () => {
+     await nav('/dashboard');
+     const n = await page.evaluate(() => { const g = [...document.querySelectorAll('#topnav .tn-grp')].find(x => x.querySelector('a[href="#/oils/waste"]')); return g ? g.querySelectorAll('.tn-menu a').length : 0; });
+diff -ruN -x strings.tsv -x i18n.js a/wms/CHANGELOG.txt b/wms/CHANGELOG.txt
+--- a/wms/CHANGELOG.txt	2026-12-10 17:08:57.944385901 +0000
++++ b/wms/CHANGELOG.txt	2026-12-10 17:08:57.953983520 +0000
+@@ -6,6 +6,17 @@
+ يبقى رقم الإصدار 1.0.0 طوال مرحلة التأسيس. كل بناء يحمل تاريخه (مثل 1.0.0-20261210) ليعرف برنامج التحديث أنه أحدث.
+ الأرقام القديمة بين قوسين للمرجع فقط.
+ 
++  ▸ بناء 2026-12-10.6 (الهاتف وضعف الشبكة + منع ازدواج الإدخال)
++- منع ازدواج الإدخال: كل حفظ في نموذج الزيوت اليومي و«لا يوجد تزويد» وتحديث العدادات يحمل رقماً فريداً.
++  إذا انقطعت الشبكة بعد الحفظ وقبل وصول الرد ثم أُعيد الضغط على «حفظ»، يُعرف أنه نفس الحفظ ولا يُسجَّل مرتين.
++  زر الحفظ يُعطَّل أثناء الإرسال (لا ضغط مزدوج).
++- نموذج الزيوت: سطر مطابق تماماً لسطر محفوظ في نفس اليوم والنقطة يحتاج تأكيد «تزويد ثانٍ». العدادات: القراءة نفسها لنفس الآلية واليوم لا تُكرر.
++- فتح أسرع وأقل استهلاكاً للبيانات: ETag و304 وضغط gzip (كان كل فتح ينزّل نحو 990 KB؛ الآن نحو 250 KB لأول مرة ثم شبه لا شيء).
++- عامل الخدمة يحفظ واجهة التطبيق فقط على الهاتف باسم رقم البناء، ويحدّثها مع كل إصدار. لا تُحفظ أي بيانات على الهاتف.
++- شريط أحمر «غير متصل بالخادم» عند الانقطاع، يختفي وحده عند عودة الشبكة. الإدخال يبقى مشروطاً بالاتصال.
++- إصلاح صفحة «لا يوجد اتصال»: زر «إعادة المحاولة» كان معطلاً بسبب CSP، والأيقونة لا تظهر؛ وتعود للنظام وحدها.
++- README: تثبيت النظام كتطبيق على الهاتف داخل الموقع عبر https (mkcert). اختبار جديد tools/pwatest.js.
++
+   ▸ بناء 2026-12-10.5 (فواتير الاستيراد بعملة أجنبية)
+ - سند الإدخال: حقل «عملة الفاتورة» (الافتراضي JOD). عند اختيار عملة أخرى (مثل INR أو USD) تُكتب الأسعار كما في فاتورة المورد،
+   ويُكتب سعر الصرف (كم ديناراً تساوي وحدة واحدة) وتاريخه يدوياً. يحسب النظام الكلفة بالدينار ويحفظ السعر الأصلي للمراجعة.
+diff -ruN -x strings.tsv -x i18n.js a/wms/README-AR.txt b/wms/README-AR.txt
+--- a/wms/README-AR.txt	2026-12-10 17:08:57.946905639 +0000
++++ b/wms/README-AR.txt	2026-12-10 17:08:57.957249516 +0000
+@@ -1,7 +1,7 @@
+ ﻿نظام إدارة مستودع المشروع
+ شركة أركان للمقاولات الإنشائية والتعهدات التعدينية ذ.م.م
+ ARKAN for Contracting Construction & Mining Work L.T.D
+-الإصدار 1.0.0-20261210.5
++الإصدار 1.0.0-20261210.6
+ ======================================================================
+ 
+ مزايا النظام — باختصار
+@@ -219,3 +219,20 @@
+ - معالج تثبيت ويندوز (Inno Setup): اختيار رئيسي/احتياطي، مجلد البيانات خارج قرص ويندوز مع تحذير، خدمة تعمل مع تشغيل الجهاز، جدار الحماية، قفل صلاحيات المجلدات، منع النوم.
+ - الإصدارات موقّعة بمفتاح المبرمج: استرجاع تلقائي لأي ملف برنامج محذوف أو معدّل، ورفض أي تحديث غير موقّع.
+ - تنبيه إذا كانت البيانات على قرص ويندوز.
++
++تثبيت النظام كتطبيق على الهاتف، والعمل عند ضعف الشبكة:
++- الفتح الأول ينزّل واجهة النظام (نحو 250 KB مضغوطة) وتُحفظ على الهاتف، فالفتح بعد ذلك فوري ولا يستهلك بيانات.
++  تتحدث الواجهة على الهاتف تلقائياً مع كل بناء جديد. لا تُحفظ أي أرصدة أو تكاليف على الهاتف: البيانات من الخادم دائماً.
++- عند انقطاع الاتصال يظهر شريط أحمر «غير متصل بالخادم» مع إعادة المحاولة كل 10 ثوانٍ، ويختفي وحده عند عودة الشبكة.
++  لا يُحفظ أي إدخال وأنت غير متصل؛ أعد الحفظ بعد اختفاء الشريط.
++- التثبيت كتطبيق يحتاج عنوان https. خارج الموقع يكفي Tailscale. داخل الموقع (عنوان مثل 192.168.1.10):
++  1) على جهاز الخادم: نزّل mkcert (مجاني) من https://github.com/FiloSottile/mkcert/releases ثم في cmd:
++       mkcert -install
++       mkcert -cert-file cert.pem -key-file key.pem 192.168.1.10 192.168.1.11 localhost
++     (ضع عنوان الجهاز الرئيسي والاحتياطي معاً.) ثم اكتب مساري الملفين في config.ini (ssl_cert و ssl_key) وأعد التشغيل.
++  2) انسخ ملف rootCA.pem فقط إلى الهواتف (مكانه يظهر بالأمر  mkcert -CAROOT ).
++     ⚠️ لا تنسخ rootCA-key.pem إلى أي جهاز ولا ترسله لأحد.
++  3) أندرويد: الإعدادات ← الأمان ← التشفير وبيانات الاعتماد ← تثبيت شهادة ← شهادة CA، واختر rootCA.pem.
++     ثم افتح https://192.168.1.10:8080 في Chrome ← القائمة ⋮ ← «تثبيت التطبيق».
++  4) آيفون: افتح rootCA.pem ← الإعدادات ← «تم تنزيل ملف التعريف» ← تثبيت، ثم الإعدادات ← عام ← حول ←
++     إعدادات الثقة بالشهادات ← فعّل الثقة الكاملة. ثم افتح العنوان في Safari ← مشاركة ← «إضافة إلى الشاشة الرئيسية».
+diff -ruN -x strings.tsv -x i18n.js a/wms/README-EN.txt b/wms/README-EN.txt
+--- a/wms/README-EN.txt	2026-12-10 17:08:57.947035433 +0000
++++ b/wms/README-EN.txt	2026-12-10 17:08:57.957550665 +0000
+@@ -1,5 +1,5 @@
+ ﻿Project Warehouse Management System — ARKAN for Contracting Construction & Mining Work L.T.D
+-Version 1.0.0-20261210.5
++Version 1.0.0-20261210.6
+ 
+ FEATURES
+ - Top menu: Home, Warehouse, Repairs, Purchasing, Vouchers, Cost centers, Reports, Settings.
+@@ -102,3 +102,5 @@
+ Real-time standby server: every change (with all attachments) replicated within 1-2 seconds, periodic data fingerprint check, read-only standby, promote on failure.
+ Windows setup wizard (Inno Setup): main/standby role, data folder off the Windows disk (warning), start-up service, firewall, locked folder permissions, no sleep.
+ Signed releases: deleted/modified program files restored automatically; unsigned updates refused. Warning when data is on the Windows disk.
++
++Phone app (PWA) and weak connectivity: the app shell (~250 KB gzipped) is cached on the phone and updates itself with each build; no balances or costs are ever stored on the phone. When the server is unreachable a red "Not connected" bar appears and retries every 10 seconds; nothing is saved while offline. Installing as an app needs https: Tailscale off-site, or on-site use mkcert (mkcert -install; mkcert -cert-file cert.pem -key-file key.pem <main IP> <standby IP> localhost), set ssl_cert/ssl_key in config.ini, and install only rootCA.pem on phones as a CA certificate (never copy rootCA-key.pem). Then Chrome menu → Install app, or Safari Share → Add to Home Screen.
+diff -ruN -x strings.tsv -x i18n.js a/wms/app/config.py b/wms/app/config.py
+--- a/wms/app/config.py	2026-12-10 17:08:57.944668599 +0000
++++ b/wms/app/config.py	2026-12-10 17:08:57.955481505 +0000
+@@ -37,7 +37,7 @@
+     PORT = 8080
+ OPEN_BROWSER = (_get('server', 'open_browser', 'yes').lower() not in ('no', '0', 'false'))
+ 
+-VERSION = '1.0.0-20261210.5'
++VERSION = '1.0.0-20261210.6'
+ DEVELOPER = 'Eng. Hamzeh N. Tarawneh'
+ DEVELOPER_AR = 'برمجة وتطوير: Eng. Hamzeh N. Tarawneh'
+ MAX_BODY = 40 * 1024 * 1024          # أقصى حجم طلب (للمرفقات)
+diff -ruN -x strings.tsv -x i18n.js a/wms/app/core.py b/wms/app/core.py
+--- a/wms/app/core.py	2026-12-10 17:08:57.944810237 +0000
++++ b/wms/app/core.py	2026-12-10 17:08:57.955283653 +0000
+@@ -112,6 +112,35 @@
+     return datetime.datetime.now()
+ 
+ 
++REF_RX = re.compile(r'^[A-Za-z0-9_-]{8,64}$')
++
++
++def once(conn, user, ref, kind, payload, fn):
++    """منع ازدواج الحفظ: إن وصل نفس مرجع الحفظ (client_ref) مرة ثانية — إعادة ضغط «حفظ» بعد انقطاع الشبكة قبل وصول الرد،
++    أو ضغطتان متتاليتان — يُعاد الرد الأول ولا يُدخل شيء جديد. يُحفظ المرجع داخل نفس المعاملة، فإن فشل الحفظ لا يُحفظ المرجع."""
++    if not ref:
++        return fn()
++    ref = str(ref)
++    if not REF_RX.match(ref):
++        raise AppError('مرجع الحفظ غير صالح')
++    h = hashlib.sha1(json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str).encode('utf-8')).hexdigest()
++    row = one(conn, 'SELECT kind, body_hash, result FROM request_refs WHERE user_id=? AND ref=?', (user['id'], ref))
++    if row:
++        if row['kind'] != kind or row['body_hash'] != h:
++            raise AppError('هذا الحفظ وصل إلى الخادم سابقاً ثم تغيّرت البيانات. حدّث الصفحة لترى ما حُفظ، ثم أدخل التعديل من جديد.', 409, 'ref_changed')
++        res = json.loads(row['result'])
++        if isinstance(res, dict):
++            res['duplicate'] = True
++        return res
++    res = fn()
++    ts = now_ts()
++    conn.execute('INSERT INTO request_refs(user_id, ref, kind, body_hash, result, created_at) VALUES (?,?,?,?,?,?)',
++                 (user['id'], ref, kind, h, json.dumps(res, ensure_ascii=False, default=str), ts))
++    old = (datetime.datetime.now() - datetime.timedelta(days=30)).strftime('%Y-%m-%d')
++    conn.execute('DELETE FROM request_refs WHERE created_at < ?', (old,))
++    return res
++
++
+ def now_ts():
+     return now().strftime('%Y-%m-%d %H:%M:%S')
+ 
+diff -ruN -x strings.tsv -x i18n.js a/wms/app/db.py b/wms/app/db.py
+--- a/wms/app/db.py	2026-12-10 17:08:57.945342542 +0000
++++ b/wms/app/db.py	2026-12-10 17:08:57.954536113 +0000
+@@ -579,6 +579,10 @@
+         except sqlite3.DatabaseError:
+             pass
+         conn.executescript(SCHEMA)
++        # مراجع الحفظ: كل حفظ من النماذج يحمل رقماً فريداً من المتصفح؛ إعادة إرسال نفس الرقم لا تُدخل شيئاً مرتين
++        conn.execute('CREATE TABLE IF NOT EXISTS request_refs (user_id INTEGER NOT NULL, ref TEXT NOT NULL, kind TEXT NOT NULL, '
++                     'body_hash TEXT NOT NULL, result TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (user_id, ref))')
++        conn.execute('CREATE INDEX IF NOT EXISTS idx_request_refs_created ON request_refs(created_at)')
+         def add_col(table, col, ddl):
+             if col not in [r[1] for r in conn.execute('PRAGMA table_info(%s)' % table).fetchall()]:
+                 conn.execute('ALTER TABLE %s ADD COLUMN %s %s' % (table, col, ddl))
+diff -ruN -x strings.tsv -x i18n.js a/wms/app/oils.py b/wms/app/oils.py
+--- a/wms/app/oils.py	2026-12-10 17:08:57.945024502 +0000
++++ b/wms/app/oils.py	2026-12-10 17:08:57.955195727 +0000
+@@ -290,6 +290,14 @@
+         raise AppError('\n'.join(errors[:20]))
+     if not rows:
+         raise AppError('لا توجد أسطر — أو اضغط «لا يوجد تزويد اليوم»')
++    if str(data.get('confirm_dup')) not in ('1', 'true', 'True'):
++        dups = []
++        for m, f, liters, kind, reason, comp, hm, waste, notes in rows:
++            if one(conn, "SELECT id FROM lube_entries WHERE status='active' AND date=? AND point_id=? AND machine_id=? AND fluid_id=? "
++                         "AND kind=? AND compartment=? AND hour_meter IS ? AND ABS(liters-?)<1e-6", (date, pid, m['id'], f['id'], kind, comp, hm, liters)):
++                dups.append('%s — %s — %s لتر' % (m['code'], f['name'], '%g' % liters))
++        if dups:
++            raise AppError('يوجد سطر مطابق محفوظ مسبقاً لنفس اليوم والنقطة: %s' % '، '.join(dups[:10]), 409, 'dup_entry')
+     ids = []
+     for m, f, liters, kind, reason, comp, hm, waste, notes in rows:
+         cost = r6(liters * liter_cost(conn, pid, f))
+diff -ruN -x strings.tsv -x i18n.js a/wms/app/pm.py b/wms/app/pm.py
+--- a/wms/app/pm.py	2026-12-10 17:08:57.945410977 +0000
++++ b/wms/app/pm.py	2026-12-10 17:08:57.954760927 +0000
+@@ -109,19 +109,26 @@
+ 
+ def save_readings(conn, user, rows):
+     need(user, 'machines_manage', 'wo_manage', 'issue_create')
+-    ok, errors = 0, []
++    ok, same, errors = 0, 0, []
+     for r in rows or []:
+         mid = int_or_none(r.get('machine_id'))
+         if not mid or r.get('reading') in (None, ''):
+             continue
+         try:
++            try:
++                rv, rd = float(r.get('reading')), valid_date(r.get('date') or today(), 'تاريخ القراءة')
++            except (TypeError, ValueError):
++                rv, rd = None, None
++            if rv is not None and one(conn, 'SELECT id FROM meter_readings WHERE machine_id=? AND date=? AND ABS(reading-?)<1e-6', (mid, rd, rv)):
++                same += 1          # نفس القراءة لنفس الآلية واليوم مسجلة مسبقاً: لا تُكرر
++                continue
+             add_reading(conn, user, mid, r.get('reading'), r.get('date'), 'manual', r.get('notes'))
+             ok += 1
+         except AppError as e:
+             errors.append(e.message)
+     if ok:
+         audit(conn, user, 'update', 'meters', None, 'تحديث %d عداد' % ok)
+-    return {'saved': ok, 'errors': errors}
++    return {'saved': ok, 'same': same, 'errors': errors}
+ 
+ 
+ def usage_rate(conn, mid, cur=None):
+diff -ruN -x strings.tsv -x i18n.js a/wms/app/web.py b/wms/app/web.py
+--- a/wms/app/web.py	2026-12-10 17:08:57.944756519 +0000
++++ b/wms/app/web.py	2026-12-10 17:08:57.955409122 +0000
+@@ -2,6 +2,7 @@
+ """الخادم المحلي: واجهة برمجية JSON + ملفات الواجهة"""
+ import base64
+ import datetime
++import gzip
+ import hashlib
+ import http.cookies
+ import json
+@@ -356,17 +357,50 @@
+         full = os.path.join(config.STATIC_DIR, rel)
+         if not os.path.isfile(full):
+             return self._send_json({'error': 'غير موجود'}, 404)
+-        with open(full, 'rb') as f:
+-            data = f.read()
++        ext = os.path.splitext(full)[1].lower()
++        gz = ext in GZIP_EXT and 'gzip' in (self.headers.get('Accept-Encoding') or '').lower()
++        data, etag = static_body(full, gz, rel.replace(os.sep, '/') == 'sw.js')
++        inm = self.headers.get('If-None-Match') or ''
++        if etag in [t.strip() for t in inm.split(',')]:
++            self.send_response(304)          # الملف لم يتغير: لا حاجة لإعادة تنزيله (يوفّر البيانات على Starlink و VPN)
++            self.send_header('ETag', etag)
++            self.send_header('Cache-Control', 'no-cache')
++            self.send_header('Vary', 'Accept-Encoding')
++            self.end_headers()
++            return
+         self.send_response(200)
+-        self.send_header('Content-Type', MIME.get(os.path.splitext(full)[1].lower(), 'application/octet-stream'))
++        self.send_header('Content-Type', MIME.get(ext, 'application/octet-stream'))
+         self.send_header('Content-Length', str(len(data)))
++        if gz:
++            self.send_header('Content-Encoding', 'gzip')
++        self.send_header('Vary', 'Accept-Encoding')
++        self.send_header('ETag', etag)
+         self.send_header('Cache-Control', 'no-cache')
+         self.end_headers()
+         self.wfile.write(data)
+ 
+ 
+ LOGO_EXT = ('.png', '.jpg', '.jpeg', '.webp')
++GZIP_EXT = {'.html', '.js', '.css', '.json', '.svg', '.txt', '.webmanifest'}
++_STATIC_CACHE = {}
++
++
++def static_body(full, gz, is_sw=False):
++    """محتوى الملف الثابت (مضغوطاً عند الطلب) مع ETag، ويُحفظ في الذاكرة حتى يتغير الملف.
++    عامل الخدمة sw.js يُكتب فيه رقم البناء الحالي حتى يُحدَّث التخزين المؤقت على الهواتف مع كل إصدار."""
++    st = os.stat(full)
++    key = (full, gz)
++    hit = _STATIC_CACHE.get(key)
++    if hit and hit[0] == (st.st_mtime_ns, st.st_size, config.VERSION):
++        return hit[1], hit[2]
++    with open(full, 'rb') as f:
++        raw = f.read()
++    if is_sw:
++        raw = raw.replace(b'__BUILD__', config.VERSION.encode('ascii'))
++    etag = '"%s%s"' % (hashlib.sha1(raw).hexdigest()[:20], '-gz' if gz else '')
++    data = gzip.compress(raw, 6, mtime=0) if gz else raw
++    _STATIC_CACHE[key] = ((st.st_mtime_ns, st.st_size, config.VERSION), data, etag)
++    return data, etag
+ 
+ 
+ def logo_path():
+@@ -1669,7 +1703,7 @@
+     return {'ok': True}
+ 
+ 
+-BUSINESS_TABLES = ['waste_pickups', 'lube_entries', 'lube_days', 'model_compartments', 'tire_depths', 'tire_specs', 'get_events', 'get_sets', 'comp_events', 'machine_components', 'comp_templates', 'oil_samples', 'pm_services', 'pm_plan_items', 'pm_plans', 'meter_readings', 'work_completions', 'login_fails', 'devices', 'unit_events', 'units', 'stock_ledger', 'voucher_lines', 'invoice_charges', 'payments', 'pr_lines', 'stocktake_lines', 'status_history', 'attachments',
++BUSINESS_TABLES = ['request_refs', 'waste_pickups', 'lube_entries', 'lube_days', 'model_compartments', 'tire_depths', 'tire_specs', 'get_events', 'get_sets', 'comp_events', 'machine_components', 'comp_templates', 'oil_samples', 'pm_services', 'pm_plan_items', 'pm_plans', 'meter_readings', 'work_completions', 'login_fails', 'devices', 'unit_events', 'units', 'stock_ledger', 'voucher_lines', 'invoice_charges', 'payments', 'pr_lines', 'stocktake_lines', 'status_history', 'attachments',
+                    'vouchers', 'invoices', 'purchase_requests', 'work_orders', 'stocktakes', 'items', 'machines', 'employees',
+                    'suppliers', 'categories', 'counters', 'audit_log']
+ 
+@@ -1809,16 +1843,21 @@
+         return oils.day_sheet(conn, int(ctx.query.get('point_id') or 0), ctx.query.get('date') or core.today())
+ 
+ 
++def _ref_payload(body):
++    """محتوى الحفظ بدون مرجعه — للتأكد أن إعادة الإرسال بنفس المرجع تحمل نفس البيانات"""
++    return {k: v for k, v in (body or {}).items() if k != 'client_ref'}
++
++
+ @route('POST', '/api/oils/entries', ('wo_manage', 'machines_manage'))
+ def r_oil_save(ctx):
+     with db.tx() as conn:
+-        return oils.save_entries(conn, ctx.user, ctx.body)
++        return core.once(conn, ctx.user, ctx.body.get('client_ref'), 'oils', _ref_payload(ctx.body), lambda: oils.save_entries(conn, ctx.user, ctx.body))
+ 
+ 
+ @route('POST', '/api/oils/none', ('wo_manage', 'machines_manage'))
+ def r_oil_none(ctx):
+     with db.tx() as conn:
+-        return oils.mark_none(conn, ctx.user, ctx.body)
++        return core.once(conn, ctx.user, ctx.body.get('client_ref'), 'oils_none', _ref_payload(ctx.body), lambda: oils.mark_none(conn, ctx.user, ctx.body))
+ 
+ 
+ @route('POST', '/api/oils/entries/:id/cancel', ('wo_manage', 'machines_manage'))
+@@ -2025,7 +2064,7 @@
+ @route('POST', '/api/pm/meters', ('machines_manage', 'wo_manage', 'issue_create'))
+ def r_pm_meters(ctx):
+     with db.tx() as conn:
+-        return pm.save_readings(conn, ctx.user, ctx.body.get('readings'))
++        return core.once(conn, ctx.user, ctx.body.get('client_ref'), 'meters', _ref_payload(ctx.body), lambda: pm.save_readings(conn, ctx.user, ctx.body.get('readings')))
+ 
+ 
+ @route('GET', '/api/pm/services', PM_READ)
+diff -ruN -x strings.tsv -x i18n.js a/wms/installer/ArkanWMS.iss b/wms/installer/ArkanWMS.iss
+--- a/wms/installer/ArkanWMS.iss	2026-12-10 17:08:57.946706323 +0000
++++ b/wms/installer/ArkanWMS.iss	2026-12-10 17:08:57.957048482 +0000
+@@ -1,6 +1,6 @@
+ ﻿; ARKAN Warehouse & Maintenance System - Windows setup wizard (Inno Setup 6.3 or newer)
+ ; Build it with build-setup.bat (it prepares the files, then compiles this script).
+-#define AppVer "1.0.0-20261210.5"
++#define AppVer "1.0.0-20261210.6"
+ 
+ [Setup]
+ AppId={{6F1A9C3E-2B4D-4E8F-9A71-3C5D7E9B1F20}
+diff -ruN -x strings.tsv -x i18n.js a/wms/static/css/app.css b/wms/static/css/app.css
+--- a/wms/static/css/app.css	2026-12-10 17:08:57.945825069 +0000
++++ b/wms/static/css/app.css	2026-12-10 17:08:57.955972162 +0000
+@@ -743,3 +743,12 @@
+ .wt .ctr { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+ .wt .sub { font-size: 12px; color: var(--ink-3, #6b7480); }
+ .wt.full .ctr { color: #b42318; }
++
++/* شريط «غير متصل بالخادم» (core.js: netDown) — أعلى الشاشة، فوق كل شيء، ويحترم حافة الهاتف */
++#net-bar { position: fixed; inset-inline: 0; top: 0; z-index: 300; display: flex; align-items: center; gap: 10px;
++  padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); background: var(--bad); color: #fff; font-size: 13.5px; line-height: 1.5;
++  box-shadow: 0 4px 14px rgba(0,0,0,.25); }
++#net-bar span { flex: 1; }
++#net-bar .btn { background: #fff; color: var(--bad); border-color: #fff; flex: none; min-height: 36px; }
++body.net-off #main-wrap { padding-top: var(--netbar-h, 56px); }
++body.net-off #topbar { top: var(--netbar-h, 56px); }
+diff -ruN -x strings.tsv -x i18n.js a/wms/static/index.html b/wms/static/index.html
+--- a/wms/static/index.html	2026-12-10 17:08:57.945771467 +0000
++++ b/wms/static/index.html	2026-12-10 17:08:57.955567827 +0000
+@@ -11,7 +11,7 @@
+ <meta name="apple-mobile-web-app-capable" content="yes">
+ <meta name="mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-title" content="مستودع أركان">
+-<link rel="stylesheet" href="/css/app.css?v=1.0.0-20261210.5">
++<link rel="stylesheet" href="/css/app.css?v=1.0.0-20261210.6">
+ </head>
+ <body>
+ <div id="auth" class="hidden"></div>
+@@ -49,19 +49,19 @@
+ <div id="toasts"></div>
+ <div id="tip"></div>
+ <div id="print-area"></div>
+-<script src="/js/i18n.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/core.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/pages-stock.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/pages-ops.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/pages-reports.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/pages-admin.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/pages-v11.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/pages-pm.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/pages-comp.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/pages-get.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/pages-tires.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/pages-notify.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/pages-oils.js?v=1.0.0-20261210.5"></script>
+-<script src="/js/boot.js?v=1.0.0-20261210.5"></script>
++<script src="/js/i18n.js?v=1.0.0-20261210.6"></script>
++<script src="/js/core.js?v=1.0.0-20261210.6"></script>
++<script src="/js/pages-stock.js?v=1.0.0-20261210.6"></script>
++<script src="/js/pages-ops.js?v=1.0.0-20261210.6"></script>
++<script src="/js/pages-reports.js?v=1.0.0-20261210.6"></script>
++<script src="/js/pages-admin.js?v=1.0.0-20261210.6"></script>
++<script src="/js/pages-v11.js?v=1.0.0-20261210.6"></script>
++<script src="/js/pages-pm.js?v=1.0.0-20261210.6"></script>
++<script src="/js/pages-comp.js?v=1.0.0-20261210.6"></script>
++<script src="/js/pages-get.js?v=1.0.0-20261210.6"></script>
++<script src="/js/pages-tires.js?v=1.0.0-20261210.6"></script>
++<script src="/js/pages-notify.js?v=1.0.0-20261210.6"></script>
++<script src="/js/pages-oils.js?v=1.0.0-20261210.6"></script>
++<script src="/js/boot.js?v=1.0.0-20261210.6"></script>
+ </body>
+ </html>
+diff -ruN -x strings.tsv -x i18n.js a/wms/static/js/core.js b/wms/static/js/core.js
+--- a/wms/static/js/core.js	2026-12-10 17:08:57.946108008 +0000
++++ b/wms/static/js/core.js	2026-12-10 17:08:57.956100690 +0000
+@@ -85,13 +85,43 @@
+   const o = { method: opts.method || 'GET', headers: { 'X-Lang': App.lang }, credentials: 'same-origin' };
+   if (opts.body !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(opts.body); }
+   let res;
+-  try { res = await fetch(path, o); } catch (e) { throw new Error(T('تعذر الاتصال بالخادم. تأكد أن نافذة النظام ما زالت تعمل على جهاز الخادم وأن الشبكة متصلة.')); }
++  try { res = await fetch(path, o); } catch (e) { netDown(); throw new Error(T('تعذر الاتصال بالخادم. تأكد أن نافذة النظام ما زالت تعمل على جهاز الخادم وأن الشبكة متصلة.')); }
++  if (App.offline) netUp();
+   if (opts.raw) { if (!res.ok) { let m = ''; try { m = (await res.json()).error; } catch (e) { } throw new Error(trErr(m) || ('HTTP ' + res.status)); } return res; }
+   let data = null; try { data = await res.json(); } catch (e) { }
+   if (res.status === 401 && !opts.noAuth) { App.user = null; showLogin(); throw new Error(trErr((data && data.error) || 'انتهت الجلسة')); }
+   if (!res.ok) { const er = new Error(trErr((data && data.error) || ('HTTP ' + res.status))); er.status = res.status; er.code = data && data.code; throw er; }
+   return data;
+ }
++/* شريط «غير متصل»: يظهر عند تعذّر الوصول للخادم، ويفحص الاتصال كل 10 ثوانٍ، ويختفي تلقائياً عند عودته */
++function netDown() {
++  if (App.offline) return;
++  App.offline = true;
++  let b = document.getElementById('net-bar');
++  if (!b) { b = document.createElement('div'); b.id = 'net-bar'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
++  b.innerHTML = icon('wifioff', 18) + '<span>' + esc(T('غير متصل بالخادم. لن يُحفظ أي إدخال حتى يعود الاتصال.')) + '</span><button class="btn sm" type="button">' + esc(T('إعادة المحاولة')) + '</button>';
++  b.querySelector('button').onclick = netProbe;
++  document.body.classList.add('net-off');
++  document.body.style.setProperty('--netbar-h', b.offsetHeight + 'px');
++  clearInterval(App.netTimer); App.netTimer = setInterval(netProbe, 10000);
++}
++function netUp() {
++  if (!App.offline) return;
++  App.offline = false; clearInterval(App.netTimer);
++  const b = document.getElementById('net-bar'); if (b) b.remove();
++  document.body.classList.remove('net-off');
++  toast(T('عاد الاتصال بالخادم'));
++}
++async function netProbe() {
++  try { await fetch('/api/me', { cache: 'no-store', credentials: 'same-origin' }); netUp(); } catch (e) { }
++}
++window.addEventListener('offline', netDown);
++window.addEventListener('online', netProbe);
++/* مرجع حفظ فريد: يبقى نفسه عند إعادة المحاولة، فلا يُسجَّل الحفظ مرتين حتى لو انقطعت الشبكة قبل وصول الرد.
++   getRandomValues يعمل أيضاً على http داخل الموقع (randomUUID يحتاج https). */
++function newRef() { const a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, b => b.toString(16).padStart(2, '0')).join(''); }
++/* تعطيل زر الحفظ أثناء الإرسال (يمنع الضغط المزدوج) */
++async function busyBtn(b, fn) { if (!b || b.disabled) return; b.disabled = true; try { return await fn(); } finally { b.disabled = false; } }
+ const GET = p => api(p);
+ const POST = (p, b) => api(p, { method: 'POST', body: b || {} });
+ const PUT = (p, b) => api(p, { method: 'PUT', body: b || {} });
+@@ -123,7 +153,7 @@
+ }
+ 
+ /* ------------------------------------------------ أيقونات */
+-const IC = { bell: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0', cal: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4', back: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', scan: 'M4 7V5a1 1 0 0 1 1-1h2 M17 4h2a1 1 0 0 1 1 1v2 M20 17v2a1 1 0 0 1-1 1h-2 M7 20H5a1 1 0 0 1-1-1v-2 M4 12h16', cam: 'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', vol: 'M11 5L6 9H3v6h3l5 4z M15.5 8.5a5 5 0 0 1 0 7 M18.5 5.5a9 9 0 0 1 0 13', mute: 'M11 5L6 9H3v6h3l5 4z M22 9l-6 6 M16 9l6 6', chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z', grip: 'M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01',
++const IC = { wifioff: 'M2 2l20 20 M8.5 16.4a5 5 0 0 1 7 0 M5 12.9a10 10 0 0 1 5.2-2.8 M19 12.9a10 10 0 0 0-2.4-1.7 M1.4 9.4a15 15 0 0 1 4.3-2.8 M10.7 5.1A15 15 0 0 1 22.6 9.4 M12 20h.01', bell: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9 M13.7 21a2 2 0 0 1-3.4 0', cal: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4', back: 'M9 6l6 6-6 6', down: 'M6 9l6 6 6-6', scan: 'M4 7V5a1 1 0 0 1 1-1h2 M17 4h2a1 1 0 0 1 1 1v2 M20 17v2a1 1 0 0 1-1 1h-2 M7 20H5a1 1 0 0 1-1-1v-2 M4 12h16', cam: 'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', vol: 'M11 5L6 9H3v6h3l5 4z M15.5 8.5a5 5 0 0 1 0 7 M18.5 5.5a9 9 0 0 1 0 13', mute: 'M11 5L6 9H3v6h3l5 4z M22 9l-6 6 M16 9l6 6', chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z', grip: 'M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01',
+   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z', out: 'M12 15V3 M7 8l5-5 5 5 M4 15v5h16v-5', in: 'M12 3v12 M7 10l5 5 5-5 M4 15v5h16v-5',
+   ret: 'M9 14L4 9l5-5 M4 9h11a5 5 0 0 1 0 10h-3', ext: 'M14 3h7v7 M21 3l-9 9 M19 14v6H4V5h6', doc: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5 M9 13h6 M9 17h6',
+   box: 'M21 8l-9-5-9 5v8l9 5 9-5z M3 8l9 5 9-5 M12 13v8', filter: 'M4 4h16l-6 8v6l-4 2v-8z', drop: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',
+diff -ruN -x strings.tsv -x i18n.js a/wms/static/js/offline.js b/wms/static/js/offline.js
+--- a/wms/static/js/offline.js	1970-01-01 00:00:00.000000000 +0000
++++ b/wms/static/js/offline.js	2026-12-10 17:08:57.956391742 +0000
+@@ -0,0 +1,13 @@
++/* صفحة «لا يوجد اتصال»: في ملف مستقل لأن سياسة الحماية (CSP) تمنع أي سكربت داخل الصفحة.
++   تفحص الخادم كل 10 ثوانٍ، وتعود للنظام تلقائياً عند عودة الاتصال. */
++(function () {
++  let busy = false;
++  async function check() {
++    if (busy) return; busy = true;
++    try { await fetch('/api/me', { cache: 'no-store', credentials: 'same-origin' }); location.reload(); }   // أي رد (حتى 401) يعني أن الخادم وصل
++    catch (e) { busy = false; }
++  }
++  document.getElementById('retry').addEventListener('click', check);
++  window.addEventListener('online', check);
++  setInterval(check, 10000);
++})();
+diff -ruN -x strings.tsv -x i18n.js a/wms/static/js/pages-oils.js b/wms/static/js/pages-oils.js
+--- a/wms/static/js/pages-oils.js	2026-12-10 17:08:57.946430110 +0000
++++ b/wms/static/js/pages-oils.js	2026-12-10 17:08:57.956908946 +0000
+@@ -135,18 +135,20 @@
+     if (q.machine) { const ms = await GET('/api/machines' + qs({ limit: 2000 })).catch(() => []); pre = ms.find(x => String(x.id) === String(q.machine)) || null; }
+     for (let i = 0; i < 5; i++) addRow({ machine: i === 0 ? pre : null, fluid_id: fls[0] && fls[0].id });
+     $('#oe-add').onclick = () => addRow({ fluid_id: fls[0] && fls[0].id });
+-    const save = async (confirmType) => {
++    let ref = newRef(), noneRef = newRef();
++    const save = async (confirmType, confirmDup) => {
+       const out = rows.filter(r => !r.removed).map(r => { const tr = r.el; const m = r.picker.get(); return { machine_id: m ? m.id : '', hour_meter: $('.oe-hm', tr).value, compartment: $('.oe-c', tr).value.trim(), fluid_id: $('.oe-f', tr).value,
+         kind: $('.oe-k', tr).value, liters: $('.oe-l', tr).value, reason: $('.oe-r', tr).value.trim(), waste_liters: $('.oe-w', tr).disabled ? '' : $('.oe-w', tr).value, confirm_type: confirmType ? 1 : 0 }; })
+         .filter(x => x.machine_id || x.liters);
+-      try { const r = await POST('/api/oils/entries', { point_id: $('#oe-p').value, date: $('#oe-d').value, rows: out }); toast(T('حُفظ {0} سطر', r.saved)); navigate(); }
++      try { const r = await POST('/api/oils/entries', { point_id: $('#oe-p').value, date: $('#oe-d').value, rows: out, confirm_dup: confirmDup ? 1 : 0, client_ref: ref }); ref = newRef(); toast(T('حُفظ {0} سطر', r.saved)); navigate(); }
+       catch (e) {
+-        if (/تأخذ/.test(e.message) && await confirmBox(trErr(e.message) + '\n\n' + T('هل أنت متأكد أن النوع صحيح؟'), { danger: true, ok: T('نعم، احفظ') })) return save(true);
++        if (/تأخذ/.test(e.message) && await confirmBox(trErr(e.message) + '\n\n' + T('هل أنت متأكد أن النوع صحيح؟'), { danger: true, ok: T('نعم، احفظ') })) return save(true, confirmDup);
++        if (e.code === 'dup_entry' && await confirmBox(trErr(e.message) + '\n\n' + T('هل هذا تزويد ثانٍ فعلاً وليس نفس السطر؟'), { danger: true, ok: T('نعم، تزويد ثانٍ') })) return save(confirmType, true);
+         $('#oe-err').textContent = trErr(e.message);
+       }
+     };
+-    $('#oe-save').onclick = () => save(false);
+-    $('#oe-none').onclick = async () => { try { await POST('/api/oils/none', { point_id: $('#oe-p').value, date: $('#oe-d').value }); toast(T('سُجّل: لا يوجد تزويد في هذا اليوم')); loadDay(); } catch (e) { $('#oe-err').textContent = trErr(e.message); } };
++    $('#oe-save').onclick = () => busyBtn($('#oe-save'), () => save(false));
++    $('#oe-none').onclick = () => busyBtn($('#oe-none'), async () => { try { await POST('/api/oils/none', { point_id: $('#oe-p').value, date: $('#oe-d').value, client_ref: noneRef }); noneRef = newRef(); toast(T('سُجّل: لا يوجد تزويد في هذا اليوم')); loadDay(); } catch (e) { $('#oe-err').textContent = trErr(e.message); } });
+   }
+   await loadDay();
+ }, OIL_READ);
+diff -ruN -x strings.tsv -x i18n.js a/wms/static/js/pages-pm.js b/wms/static/js/pages-pm.js
+--- a/wms/static/js/pages-pm.js	2026-12-10 17:08:57.946068733 +0000
++++ b/wms/static/js/pages-pm.js	2026-12-10 17:08:57.956724973 +0000
+@@ -96,11 +96,12 @@
+     ms.map(m => '<tr data-id="' + m.id + '"><td class="pn">' + esc(m.code) + '</td><td class="mt-ty">' + esc(TD(m.type)) + ' ' + esc(m.model || '') + '</td><td class="num">' + numf(m.hour_meter) + ' <span class="mini">' + esc(meterLbl(m.meter_unit)) + '</span></td><td><input class="qty-in" type="number" min="0" step="any" data-r placeholder="' + numf(m.hour_meter) + '"></td><td><input type="date" data-d value="' + todayStr() + '"></td></tr>').join('') +
+     '</tbody></table></div></div><div class="bd mt-save"><div class="err" id="mt-e"></div>' + btn(T('حفظ القراءات'), 'check', 'id="mt-s"', 'primary') + '</div></div>';
+   $('#mt-q').oninput = () => { const f = $('#mt-q').value.trim().toUpperCase(); $$('#mt-t tr[data-id]').forEach(tr => { tr.style.display = !f || tr.textContent.toUpperCase().includes(f) ? '' : 'none'; }); };
+-  $('#mt-s').onclick = async () => {
++  let ref = newRef();
++  $('#mt-s').onclick = () => busyBtn($('#mt-s'), async () => {
+     const readings = $$('#mt-t tr[data-id]').map(tr => ({ machine_id: tr.dataset.id, reading: $('[data-r]', tr).value, date: $('[data-d]', tr).value })).filter(r => r.reading !== '');
+     if (!readings.length) { $('#mt-e').textContent = T('لم تُدخل أي قراءة'); return; }
+-    try { const r = await POST('/api/pm/meters', { readings }); $('#mt-e').innerHTML = r.errors.map(x => esc(trErr(x))).join('<br>'); toast(T('حُفظت {0} قراءة', r.saved)); if (!r.errors.length) go('#/pm'); } catch (e) { $('#mt-e').textContent = trErr(e.message); }
+-  };
++    try { const r = await POST('/api/pm/meters', { readings, client_ref: ref }); ref = newRef(); $('#mt-e').innerHTML = r.errors.map(x => esc(trErr(x))).join('<br>'); toast(T('حُفظت {0} قراءة', r.saved)); if (!r.errors.length) go('#/pm'); } catch (e) { $('#mt-e').textContent = trErr(e.message); }
++  });
+ }, ['machines_manage', 'wo_manage', 'issue_create']);
+ 
+ /* ------------------------------------------------ تنفيذ صيانة */
+diff -ruN -x strings.tsv -x i18n.js a/wms/static/offline.html b/wms/static/offline.html
+--- a/wms/static/offline.html	2026-12-10 17:08:57.945480520 +0000
++++ b/wms/static/offline.html	2026-12-10 17:08:57.956958742 +0000
+@@ -20,7 +20,9 @@
+   <p>تأكد أن هاتفك على شبكة الموقع، أو أن Tailscale مفعّل إن كنت خارج الموقع.</p>
+   <p>إن كان الجهاز الرئيسي متوقفاً، افتح عنوان الجهاز الاحتياطي (للاطلاع فقط).</p>
+   <p class="en">Can't reach the system server. Check that you're on the site network, or that Tailscale is on when off-site.</p>
+-  <button onclick="location.reload()">إعادة المحاولة · Retry</button>
++  <button id="retry" type="button">إعادة المحاولة · Retry</button>
++  <p class="en" id="auto">ستُعاد المحاولة تلقائياً كل 10 ثوانٍ · Retrying automatically every 10 seconds</p>
+ </div>
++<script src="/js/offline.js"></script>
+ </body>
+ </html>
+diff -ruN -x strings.tsv -x i18n.js a/wms/static/sw.js b/wms/static/sw.js
+--- a/wms/static/sw.js	2026-12-10 17:08:57.945511188 +0000
++++ b/wms/static/sw.js	2026-12-10 17:08:57.955605968 +0000
+@@ -1,13 +1,43 @@
+-/* عامل الخدمة: يجعل النظام قابلاً للتثبيت كتطبيق، ويعرض صفحة واضحة عند انقطاع الاتصال.
+-   لا يخزّن صفحات النظام أو بياناته — كل شيء يُجلب من الخادم مباشرة حتى لا تظهر بيانات قديمة. */
+-const CACHE = 'arkan-shell-v1';
+-const SHELL = ['/offline.html', '/img/icon-192.png'];
+-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
++/* عامل الخدمة: يجعل النظام قابلاً للتثبيت كتطبيق، ويسرّع الفتح على الهاتف، ويعرض صفحة واضحة عند انقطاع الاتصال.
++   - يخزّن «واجهة التطبيق» فقط (ملفات JS و CSS والصور المرقّمة برقم البناء)، ويُحدَّث تلقائياً مع كل إصدار.
++   - لا يخزّن أي بيانات: كل طلبات /api/ تذهب للخادم مباشرة حتى لا تظهر أرصدة أو تكاليف قديمة.
++   رقم البناء يكتبه الخادم مكان __BUILD__ عند إرسال هذا الملف. */
++const BUILD = '__BUILD__';
++const CACHE = 'arkan-shell-' + BUILD;
++const BASE = ['/offline.html', '/js/offline.js', '/img/icon-192.png', '/img/logo.png', '/manifest.webmanifest'];
++
++/* قائمة ملفات الواجهة تُقرأ من index.html نفسه (كل ما يحمل ?v=) حتى لا تُكتب يدوياً هنا */
++async function shellList() {
++  const res = await fetch('/index.html', { cache: 'no-cache' });
++  const html = await res.text();
++  const out = new Set(BASE);
++  for (const m of html.matchAll(/(?:src|href)="(\/[^"]+\?v=[^"]+)"/g)) out.add(m[1]);
++  return [...out];
++}
++
++self.addEventListener('install', e => {
++  e.waitUntil(shellList().then(list => caches.open(CACHE).then(c => c.addAll(list))).then(() => self.skipWaiting()));
++});
++
+ self.addEventListener('activate', e => {
+-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
++  e.waitUntil(caches.keys()
++    .then(ks => Promise.all(ks.filter(k => k.startsWith('arkan-shell-') && k !== CACHE).map(k => caches.delete(k))))
++    .then(() => self.clients.claim()));
+ });
++
+ self.addEventListener('fetch', e => {
+   const r = e.request;
+-  if (r.method !== 'GET' || r.mode !== 'navigate') return;
+-  e.respondWith(fetch(r).catch(() => caches.match('/offline.html')));
++  if (r.method !== 'GET') return;
++  const u = new URL(r.url);
++  if (u.origin !== self.location.origin || u.pathname.startsWith('/api/')) return;   // البيانات: من الخادم دائماً
++  if (r.mode === 'navigate') {
++    // الصفحة الرئيسية من الخادم دائماً، وعند الانقطاع تظهر صفحة «لا يوجد اتصال»
++    e.respondWith(fetch(r).catch(() => caches.match('/offline.html')));
++    return;
++  }
++  // ملفات الواجهة المرقّمة: من التخزين المؤقت فوراً، وإن لم توجد فمن الخادم
++  e.respondWith(caches.open(CACHE).then(c => c.match(r).then(hit => hit || fetch(r).then(res => {
++    if (res.ok && u.search.startsWith('?v=' + BUILD)) c.put(r, res.clone());
++    return res;
++  }))));
+ });

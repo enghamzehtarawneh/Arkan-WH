@@ -31,6 +31,10 @@ backups/
 __pycache__/
 *.pyc
 node_modules/
-shots/
 .DS_Store
 Thumbs.db
+
+# Build archives are allowed only as the project-files mirror (GitHub Releases uploads are blocked here)
+!project-files/**/*.zip
+!project-files/**/*.patch
+!project-files/**/*.diff
