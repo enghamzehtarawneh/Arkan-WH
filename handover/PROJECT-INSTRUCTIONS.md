@@ -37,7 +37,7 @@
 4. `node tools/mcheck.js` ← OK
 5. `node tools/pwatest.js` ← FAIL 0
 6. التوقيع: `python3 release-tools/sign_release.py ArkanWarehouse <مسار المفتاح>`، ثم `zip`، ثم التحقق من عدم وجود أي ملف `.key` داخل الحزمة.
-7. قبل الـ commit: `python3 tools/sync_project_files.py --collect` لجمع أي ملف جديد في ملفات المشروع (تدريب، صور، تقارير). وبعد كل دمج في `main`: `python3 tools/sync_project_files.py` ← OK (الكود إلى `Arkan-WH/`، و`project-files/` إلى جذر ملفات المشروع، ويرفض أي سر). وكل إصدار zip يُرفع أيضاً إلى GitHub Releases. ملفات المشروع وGitHub يجب أن يبقيا متطابقين.
+7. قبل الـ commit: `python3 tools/sync_project_files.py --collect` لجمع أي ملف جديد في ملفات المشروع (تدريب، صور، تقارير). وبعد كل دمج في `main`: `python3 tools/sync_project_files.py` ← OK (الكود إلى `Arkan-WH/`، و`project-files/` إلى جذر ملفات المشروع، ويرفض أي سر). وكل إصدار zip يُحفظ في ملفات المشروع ويُجمع إلى `project-files/` في git بنفس المسار. ملفات المشروع وGitHub يجب أن يبقيا متطابقين.
 
 ## مفتاح التوقيع
 - `arkan-release.key` **لا يُرفع إلى معرفة المشروع ولا إلى GitHub أبداً، ولا يُرسل لأحد.**

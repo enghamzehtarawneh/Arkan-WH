@@ -19,4 +19,4 @@ Python stdlib + SQLite، وواجهة Vanilla JS. بلا مكتبات خارجي
 ## التطابق مع ملفات المشروع
 - `python3 tools/sync_project_files.py`: ينسخ `main` إلى ملفات المشروع (الكود في `Arkan-WH/`، و`project-files/` إلى جذرها).
 - `python3 tools/sync_project_files.py --collect`: يجمع ما أُنشئ في ملفات المشروع إلى `project-files/` ليُضاف بـ commit.
-- الحزم (zip) في GitHub Releases، لا داخل git.
+- الحزم (zip) والـ patches محفوظة أيضاً داخل `project-files/` بنفس مساراتها في ملفات المشروع.

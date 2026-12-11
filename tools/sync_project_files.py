@@ -13,8 +13,9 @@ Mapping (repo -> project files root, default /mnt/project-files):
   handover/PROJECT-INSTRUCTIONS.md -> <root>/PROJECT-INSTRUCTIONS.md
   everything else               -> <root>/Arkan-WH/<path> (code mirror; stale files removed)
 
-Build archives (*.zip, *.patch, *.diff) are NOT in git: they live in project
-files and in GitHub Releases. uploads/ is never collected.
+Build archives (*.zip, *.patch, *.diff) are mirrored like any other project
+file (GitHub Releases uploads are blocked from Claude's sandbox). uploads/ is
+never collected.
 
 Safety: refuses if any tracked or collected file looks like a secret (*.key,
 .env, PEM, or a single 64-hex line like arkan-release.key), and warns about
@@ -37,7 +38,6 @@ ROOT_DOCS = {'handover/HANDOVER-AR.md': 'HANDOVER-AR.md',
 SECRET_NAME = re.compile(r'(\.key|\.pem|\.p12|\.pfx)$|(^|/)\.env(\.|$)', re.I)
 HEX64 = re.compile(rb'^\s*[0-9a-fA-F]{64}\s*$')
 IMAGES = re.compile(r'\.(png|jpe?g|gif|webp)$', re.I)
-ARCHIVES = re.compile(r'\.(zip|patch|diff)$', re.I)
 NOT_COLLECTED = (MIRROR + '/', 'uploads/')
 
 
@@ -129,8 +129,7 @@ def push(repo, root):
         return 1
 
     extra = [rel for _, rel in walk(root)
-             if not rel.startswith(NOT_COLLECTED) and not ARCHIVES.search(rel)
-             and rel not in wanted]
+             if not rel.startswith(NOT_COLLECTED) and rel not in wanted]
     print(f'OK  {head}: {len(files)} files, {copied} updated, {removed} removed -> {root}')
     if extra:
         print(f'NOTE: {len(extra)} project file(s) not in git yet — run --collect, commit, PR:')
@@ -142,9 +141,10 @@ def push(repo, root):
 def collect(repo, root):
     tracked = set(p for p in git(repo, 'ls-files', '-z').split('\0') if p)
     by_target = {target(f): f for f in tracked}
-    added, changed, bad = [], [], []
+    dirty = {l[3:] for l in git(repo, 'status', '--porcelain').splitlines() if l[:2] != '??'}
+    added, changed, bad, kept = [], [], [], []
     for p, rel in walk(root):
-        if rel.startswith(NOT_COLLECTED) or ARCHIVES.search(rel):
+        if rel.startswith(NOT_COLLECTED):
             continue
         if looks_secret(p, rel):
             bad.append(rel)
@@ -154,6 +154,9 @@ def collect(repo, root):
         if os.path.exists(dst):
             if same(p, dst, rel):
                 continue
+            if src_rel in dirty:  # edited in the repo: never overwrite with project files
+                kept.append(src_rel)
+                continue
             changed.append(src_rel)
         else:
             added.append(src_rel)
@@ -161,6 +164,8 @@ def collect(repo, root):
         shutil.copyfile(p, dst)
     if bad:
         print('SKIPPED secret-looking files (delete them from project files):\n    ' + '\n    '.join(bad))
+    if kept:
+        print('KEPT repo version (uncommitted edits; project-files copy differs):\n    ' + '\n    '.join(kept))
     print(f'COLLECTED: {len(added)} new, {len(changed)} changed. Review with git status, then commit + PR.')
     for f in (added + changed)[:30]:
         print('   ', f)

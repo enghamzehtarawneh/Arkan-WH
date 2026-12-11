@@ -1,0 +1,857 @@
+diff -ruN db/Arkan-Project/handover/HANDOVER-AR.md out/Arkan-Project/handover/HANDOVER-AR.md
+--- db/Arkan-Project/handover/HANDOVER-AR.md	2026-12-10 15:56:21.000000000 +0000
++++ out/Arkan-Project/handover/HANDOVER-AR.md	2026-12-10 16:17:19.520290106 +0000
+@@ -258,3 +258,10 @@
+ - التقارير `issues` و`receipts` و`external`: الأسطر حتى `reports.ROW_CAP` (20000)، وعند القص تُحسب المجاميع بـ SQL على الفترة كاملة ويُعاد `truncated` و`row_count`. والواجهة تعرض تنبيهاً عبر `capNote()`. و`get_machine_detail.by_item` بنفس الطريقة عند تجاوز 5000 سطر.
+ - لا يُنصح به: Postgres، و`synchronous=NORMAL` (انقطاع الكهرباء)، وفهرس على `norm()` (يمنع فتح القاعدة بأدوات خارجية).
+ - مؤجل (يمسّ الواجهة): بطاقة الصنف ترسل حتى 5000 حركة دفعة واحدة، والبحث في السندات ما زال يفحص كل الصفوف (عمود بحث مطبَّع يحتاج ترحيل بيانات).
++
++## 14) بناء 1.0.0-20261210.3 — صحة التكاليف وتنظيم الاختبارات (2026-12-10)
++- **قرار حمزة (2026-12-10): إلغاء السند = كأنه لم يكن.** في `core.fifo_replay` يُعرف القيد الملغى وقيد إلغائه بتكرار (voucher_id, line_id) فيُستبعدان معاً من الدفعات. الصرف الذي لا تكفيه الدفعات بعد الاستبعاد يُسجَّل في `short` ويُغطّى من أول دفعة لاحقة، وتُعاد كلفته منها. أُزيلت `put()` و`prefer` (لم يعد لهما استخدام)، وبقي مؤشر `acc['head']` من البناء .2.
++- `core.cancel_voucher` يعكس قيود السند في `stock_ledger` (الكمية الصادرة − الواردة لكل قيد) بدل جدول الإشارات حسب النوع. سطر CUR التالف/المفقود بلا قيد فلا يُعكس. أُزيل الوسيط غير المستخدم `revalue` من `post_move`.
++- إخفاء المال: `core.is_money_key(k, v)` = `MONEY_KEYS` + القاعدة `MONEY_NAME` (cost/value/price/amount/charge/paid/spend في اسم حقل **رقمي**) ناقص `NOT_MONEY` (total_hours، total_in/out، tax_rate، balance…). حقل كمية جديد يحوي هذه الكلمات يُضاف إلى `NOT_MONEY`.
++- `app/costs.py`: `machine_costs(conn, f, t, site, mids)` التعريف الوحيد لكلفة الآلية (قطع + خدمات خارجية + قطع مصلّحة + زيوت). يستخدمه `reports.machines_cost` و`core.list_machines` (cost_month/cost_year) و`core.machine_net_cost` (بطاقة الآلية وعيد). بند كلفة جديد يُضاف هنا فقط.
++- الاختبارات: `python3 tests/test_domain.py` (unittest، ~5 ثوانٍ) يُضاف إلى قائمة ما قبل التسليم. `tests/harness.py` لأي اختبار جديد: قاعدة مؤقتة، خادم بمنفذ حر، `make_user(perms)`. حارس المال يمر على كل مسارات GET (أكثر من 60) كمستخدم بلا `costs_view`.
+diff -ruN db/Arkan-Project/handover/PROJECT-INSTRUCTIONS.md out/Arkan-Project/handover/PROJECT-INSTRUCTIONS.md
+--- db/Arkan-Project/handover/PROJECT-INSTRUCTIONS.md	2026-12-10 15:56:21.000000000 +0000
++++ out/Arkan-Project/handover/PROJECT-INSTRUCTIONS.md	2026-12-10 16:17:19.520571462 +0000
+@@ -17,7 +17,7 @@
+ 
+ ## قبل التسليم (إلزامي)
+ 1. `python3 tests/test_api.py` ← ALL PASSED
+-2. `python3 tests/test_replica.py` و`python3 tools/test_updater.py` ← ALL PASSED
++2. `python3 tests/test_domain.py` و`python3 tests/test_replica.py` و`python3 tools/test_updater.py` ← ALL PASSED
+ 3. `node tools/uitest.js ar` و`en` ← FAIL 0
+ 4. `node tools/mcheck.js` ← OK
+ 5. التوقيع: `python3 release-tools/sign_release.py ArkanWarehouse <مسار المفتاح>`، ثم `zip`، ثم التحقق من عدم وجود أي ملف `.key` داخل الحزمة.
+diff -ruN db/Arkan-Project/tests/harness.py out/Arkan-Project/tests/harness.py
+--- db/Arkan-Project/tests/harness.py	1970-01-01 00:00:00.000000000 +0000
++++ out/Arkan-Project/tests/harness.py	2026-12-10 16:17:19.540218417 +0000
+@@ -0,0 +1,108 @@
++# -*- coding: utf-8 -*-
++"""أدوات اختبار مشتركة (stdlib فقط): قاعدة بيانات مؤقتة، خادم على منفذ حر، عميل HTTP، ومستخدمون وأصناف للاختبار.
++
++الاستخدام:
++    import harness                      # يجب أن يسبق أي import من app (يضبط WMS_DATA)
++    from app import core, db
++    h = harness.Server(); h.setup(demo=True); admin = h.client('dev', 'dev12345')
++"""
++import http.cookiejar
++import json
++import os
++import socket
++import sys
++import tempfile
++import threading
++import urllib.error
++import urllib.request
++
++WMS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'wms'))
++if WMS not in sys.path:
++    sys.path.insert(0, WMS)
++os.environ.setdefault('WMS_DATA', tempfile.mkdtemp(prefix='wms_t_'))
++os.environ.setdefault('WMS_NOTIFY_DELAY', '9999')
++
++from app import core, db  # noqa: E402
++
++DEV = {'company_name': 'شركة الاختبار', 'project_name': 'مشروع الاختبار', 'full_name': 'Dev', 'username': 'dev', 'password': 'dev12345'}
++
++
++def free_port():
++    s = socket.socket()
++    s.bind(('127.0.0.1', 0))
++    p = s.getsockname()[1]
++    s.close()
++    return p
++
++
++_ready = {}
++
++
++def init_db(demo=False):
++    """قاعدة البيانات مرة واحدة لكل عملية؛ تعيد مستخدم المبرمج (جلسة داخلية) لاستدعاء core مباشرة"""
++    if 'dev' not in _ready:
++        db.init()
++        with db.tx() as c:
++            if not db.one(c, 'SELECT id FROM users LIMIT 1'):
++                core.setup_system(c, DEV)
++            uid = db.one(c, "SELECT id FROM users WHERE username='dev'")['id']
++            _ready['dev'] = core.session_user(c, core.create_session(c, uid))
++            if demo:
++                from app import demo as demo_mod
++                demo_mod.load(c, _ready['dev'])
++    return _ready['dev']
++
++
++class Client:
++    def __init__(self, base):
++        self.base = base
++        self.op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
++
++    def call(self, method, path, body=None):
++        """يعيد (الحالة، JSON أو bytes)"""
++        data = json.dumps(body).encode() if body is not None else None
++        req = urllib.request.Request(self.base + path, data=data, method=method)
++        if data is not None:
++            req.add_header('Content-Type', 'application/json')
++        try:
++            r = self.op.open(req)
++            status, payload, ctype = r.status, r.read(), r.headers.get('Content-Type', '')
++        except urllib.error.HTTPError as e:
++            status, payload, ctype = e.code, e.read(), e.headers.get('Content-Type', '')
++        return status, (json.loads(payload.decode('utf-8')) if 'json' in ctype else payload)
++
++    def get(self, path):
++        return self.call('GET', path)[1]
++
++
++class Server:
++    """خادم النظام الحقيقي (web.Handler) على منفذ حر داخل نفس العملية"""
++
++    def __init__(self):
++        from http.server import ThreadingHTTPServer
++        from app import web
++        self.port = free_port()
++        self.srv = ThreadingHTTPServer(('127.0.0.1', self.port), web.Handler)
++        self.srv.daemon_threads = True
++        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
++        self.base = 'http://127.0.0.1:%d' % self.port
++
++    def client(self, username=None, password=None):
++        c = Client(self.base)
++        if username:
++            st, r = c.call('POST', '/api/login', {'username': username, 'password': password})
++            assert st == 200, r
++        return c
++
++    def stop(self):
++        self.srv.shutdown()
++        self.srv.server_close()
++
++
++def make_user(perms, username, password='pass12345'):
++    """مستخدم مخصص بصلاحيات محددة (عبر core مباشرة)"""
++    dev = init_db()
++    with db.tx() as c:
++        core.save_user(c, dev, {'username': username, 'full_name': username, 'password': password, 'role': 'custom',
++                                'perms': list(perms), 'active': 1})
++    return username, password
+diff -ruN db/Arkan-Project/tests/test_domain.py out/Arkan-Project/tests/test_domain.py
+--- db/Arkan-Project/tests/test_domain.py	1970-01-01 00:00:00.000000000 +0000
++++ out/Arkan-Project/tests/test_domain.py	2026-12-10 16:17:19.540250751 +0000
+@@ -0,0 +1,223 @@
++# -*- coding: utf-8 -*-
++"""اختبارات المنطق الأساسي مباشرة على core (بلا HTTP إلا لحارس إخفاء المال): FIFO وحفظ القيمة، كلفة الآلية الموحّدة، إخفاء المال.
++التشغيل: python3 tests/test_domain.py   (stdlib unittest فقط)"""
++import os
++import random
++import sys
++import unittest
++
++sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
++import harness  # noqa: E402  (يضبط المسار وقاعدة البيانات المؤقتة)
++from app import core, costs, db, reports  # noqa: E402
++from app.core import AppError  # noqa: E402
++
++DEV = harness.init_db(demo=True)
++_seq = [0]
++
++
++def new_item(c, cost_note=''):
++    _seq[0] += 1
++    cat = db.one(c, 'SELECT id FROM categories LIMIT 1')['id']
++    return core.create_item(c, DEV, {'part_no': 'TD-%d' % _seq[0], 'name': 'اختبار', 'unit': 'pc', 'category_id': cat})['id']
++
++
++def machine(c):
++    m = db.one(c, "SELECT id FROM machines WHERE code='TD-M1'")
++    return m['id'] if m else core.save_machine(c, DEV, {'code': 'TD-M1', 'name': 'آلية اختبار', 'fleet': 'heavy'})['id']
++
++
++def v(c, vtype, item, qty, cost=None, mid=None):
++    ln = {'item_id': item, 'qty': qty}
++    if cost is not None:
++        ln['unit_cost'] = cost
++    d = {'type': vtype, 'lines': [ln], 'reason': 'اختبار'}
++    if vtype in ('OUT', 'RET'):
++        d.update(machine_id=mid, receiver_name='مستلم')
++    return core.create_voucher(c, DEV, d, internal=True)['id']
++
++
++def total(c, vid):
++    return db.one(c, 'SELECT total FROM vouchers WHERE id=?', (vid,))['total']
++
++
++def value_gap(c, item):
++    """قيمة السندات السارية (وارد − صادر) يجب أن تساوي قيمة الرصيد (الكمية × متوسط القيمة)"""
++    rows = db.all_rows(c, "SELECT v.type, vl.total FROM voucher_lines vl JOIN vouchers v ON v.id=vl.voucher_id "
++                          "WHERE vl.item_id=? AND v.status='posted'", (item,))
++    posted = sum(r['total'] if r['type'] in ('IN', 'OPEN', 'RET', 'ADJ') else -r['total'] for r in rows)
++    it = db.one(c, 'SELECT qty, avg_cost FROM items WHERE id=?', (item,))
++    lots = core.item_lots(c, item)
++    return abs(posted - it['qty'] * it['avg_cost']), abs(sum(L['left_qty'] for L in lots) - it['qty'])
++
++
++class FifoCancel(unittest.TestCase):
++    """قرار 2026-12-10: إلغاء السند = كأنه لم يكن؛ تُعاد كلفة الصرف اللاحق من الدفعات الحقيقية"""
++
++    def test_cancel_receipt_after_issue_recosts_issue(self):
++        with db.tx() as c:
++            it, m = new_item(c), machine(c)
++            a = v(c, 'IN', it, 10, 5)
++            v(c, 'IN', it, 10, 8)
++            o = v(c, 'OUT', it, 10, mid=m)
++            self.assertAlmostEqual(total(c, o), 50)
++            core.cancel_voucher(c, DEV, a, 'فاتورة خاطئة')
++            self.assertAlmostEqual(total(c, o), 80)
++            self.assertEqual(value_gap(c, it), (0, 0))
++
++    def test_issue_before_later_receipt_is_backfilled(self):
++        with db.tx() as c:
++            it, m = new_item(c), machine(c)
++            a = v(c, 'IN', it, 10, 5)
++            o = v(c, 'OUT', it, 10, mid=m)
++            v(c, 'IN', it, 10, 8)
++            core.cancel_voucher(c, DEV, a, 'فاتورة خاطئة')
++            self.assertAlmostEqual(total(c, o), 80)
++            self.assertAlmostEqual(db.one(c, 'SELECT qty FROM items WHERE id=?', (it,))['qty'], 0)
++
++    def test_cancel_issue_returns_qty_to_its_lots(self):
++        with db.tx() as c:
++            it, m = new_item(c), machine(c)
++            v(c, 'IN', it, 6, 10)
++            v(c, 'IN', it, 10, 20)
++            o = v(c, 'OUT', it, 8, mid=m)
++            self.assertAlmostEqual(total(c, o), 6 * 10 + 2 * 20)
++            core.cancel_voucher(c, DEV, o, 'خطأ')
++            self.assertEqual([(L['left_qty'], L['unit_cost']) for L in core.item_lots(c, it)], [(6, 10), (10, 20)])
++
++    def test_insufficient_stock_still_blocks_cancel(self):
++        with db.tx() as c:
++            it, m = new_item(c), machine(c)
++            a = v(c, 'IN', it, 5, 5)
++            v(c, 'OUT', it, 5, mid=m)
++            with self.assertRaises(AppError):
++                core.cancel_voucher(c, DEV, a, 'خطأ')
++
++    def test_random_sequences_conserve_value(self):
++        """300 تسلسل عشوائي ثابت البذرة: إدخال/صرف/إرجاع/تسوية/إلغاء — القيمة محفوظة والدفعات = الرصيد"""
++        bad = []
++        for seed in range(300):
++            rnd = random.Random(seed)
++            with db.tx() as c:
++                it, m = new_item(c), machine(c)
++                vids, ops = [], []
++                for _ in range(14):
++                    op = rnd.choice(['IN', 'IN', 'OUT', 'OUT', 'RET', 'ADJ', 'X'])
++                    c.execute('SAVEPOINT s')
++                    try:
++                        if op == 'X':
++                            if not vids:
++                                c.execute('RELEASE s')
++                                continue
++                            x = rnd.choice(vids)
++                            core.cancel_voucher(c, DEV, x, 'اختبار')
++                        elif op == 'IN':
++                            vids.append(v(c, 'IN', it, rnd.randint(1, 10), rnd.choice([5, 8, 13, 20])))
++                        elif op == 'OUT':
++                            vids.append(v(c, 'OUT', it, rnd.randint(1, 8), mid=m))
++                        elif op == 'RET':
++                            vids.append(v(c, 'RET', it, rnd.randint(1, 3), mid=m))
++                        else:
++                            vids.append(v(c, 'ADJ', it, rnd.choice([-2, -1, 1, 2])))
++                        ops.append(op)
++                    except AppError:
++                        c.execute('ROLLBACK TO s')
++                    c.execute('RELEASE s')
++                gap = value_gap(c, it)
++                if gap[0] > 0.01 or gap[1] > 1e-6:
++                    bad.append((seed, ' '.join(ops), gap))
++        self.assertEqual(bad, [])
++
++
++class MachineCost(unittest.TestCase):
++    """تعريف واحد لكلفة الآلية: البطاقة = تقرير الآلية = تقرير مقارنة الآليات"""
++
++    def test_card_equals_reports_for_every_machine(self):
++        with db.read() as c:
++            rows = {r['id']: r for r in reports.machines_cost(c, {})['rows']}
++            listed = {r['id']: r for r in core.list_machines(c, {'limit': 2000})}
++            self.assertTrue(rows)
++            for mid, r in rows.items():
++                card = core.get_machine_detail(c, mid)
++                one = reports.machine_cost(c, {'machine_id': str(mid)})['summary']['grand_total']
++                self.assertAlmostEqual(card['cost_all'], r['total'], places=3, msg=r['code'])
++                self.assertAlmostEqual(one, r['total'], places=3, msg=r['code'])
++                y0 = core.today()[:4] + '-01-01'
++                self.assertAlmostEqual(listed[mid]['cost_year'], costs.machine_total(c, mid, y0), places=3, msg=r['code'])
++
++    def test_demo_has_non_parts_costs(self):
++        """حتى لا يمر اختبار التطابق على بيانات لا تحوي إلا قطعاً"""
++        with db.read() as c:
++            t = reports.machines_cost(c, {})['totals']
++            self.assertGreater(t['repaired_units'] + t['external'], 0)
++
++
++# كشف مستقل عن core.is_money_key (حتى لا يختبر الحارس القاعدة بنفسها)
++import re  # noqa: E402
++SUSPECT = re.compile(r'cost|value|price|amount|charge|total|paid|spen[dt]')
++NON_MONEY = {'total_hours', 'total_in', 'total_out', 'total_barrels', 'total_liters', 'tax_rate'}
++
++
++class MoneyPolicy(unittest.TestCase):
++
++    def test_money_names(self):
++        for k in ('cost', 'repair_cost', 'hardware_cost', 'used_value', 'pending_charge', 'auto_amount', 'in_value', 'liter_cost',
++                  'cost_per_liter', 'unit_cost', 'total'):
++            self.assertTrue(core.is_money_key(k, 1.5), k)
++        for k in ('total_hours', 'total_in', 'total_out', 'qty', 'tax_rate', 'balance', 'hour_meter', 'm_per_hour', 'liters'):
++            self.assertFalse(core.is_money_key(k, 1.5), k)
++        self.assertFalse(core.is_money_key('cost_center', 'مركز كلفة'))     # النصوص لا تُحذف بالقاعدة العامة
++
++    def test_no_money_reaches_user_without_costs_view(self):
++        """حارس: يمر على كل مسارات GET كمستخدم بلا «عرض التكاليف» ويفشل إذا وصل رقم مالي"""
++        from app import web
++        user = harness.make_user([p for p in core.PERMS if p != 'costs_view'], 'td_nocost')
++        srv = harness.Server()
++        try:
++            cl = srv.client(*user)
++            with db.read() as c:
++                ids = {t: [r['id'] for r in db.all_rows(c, 'SELECT id FROM %s ORDER BY id DESC LIMIT 3' % t)]
++                       for t in ('machines', 'items', 'vouchers', 'units', 'invoices', 'work_completions', 'purchase_requests')}
++            paths = set()
++            for method, rx, perm, fn in web.ROUTES:
++                if method != 'GET':
++                    continue
++                pat = rx.pattern.strip('^$')
++                if any(x in pat for x in ('replica', 'export', 'backups', '/dev/', 'attachments', 'logo', 'template', 'print', 'file')):
++                    continue
++                if '(?P<' not in pat:
++                    paths.add(pat)
++                    continue
++                table = {'/api/machines/': 'machines', '/api/items/': 'items', '/api/vouchers/': 'vouchers', '/api/units/': 'units',
++                         '/api/invoices/': 'invoices', '/api/wc/': 'work_completions', '/api/prs/': 'purchase_requests'}
++                for pre, t in table.items():
++                    if pat.startswith(pre) and pat.count('(?P<') == 1:
++                        for i in ids[t]:
++                            paths.add(pat.replace(pat[pat.index('(?P<'):pat.index(')', pat.index('(?P<')) + 1], str(i)))
++            for name in reports.REPORTS:
++                if name not in ('cost-center', 'audit'):
++                    paths.add('/api/reports/%s' % name)
++            leaks = []
++
++            def walk(o, ep):
++                if isinstance(o, dict):
++                    for k, x in o.items():
++                        if SUSPECT.search(k) and k not in NON_MONEY and isinstance(x, (int, float)) and not isinstance(x, bool) and x:
++                            leaks.append('%s → %s' % (ep, k))
++                        walk(x, ep)
++                elif isinstance(o, list):
++                    for x in o[:50]:
++                        walk(x, ep)
++            for p in sorted(paths):
++                st, body = cl.call('GET', p)
++                if st == 200 and isinstance(body, (dict, list)):
++                    walk(body, p)
++            self.assertGreater(len(paths), 60)
++            self.assertEqual(sorted(set(leaks)), [])
++        finally:
++            srv.stop()
++
++
++if __name__ == '__main__':
++    r = unittest.main(exit=False, verbosity=1).result
++    print('\nALL PASSED' if r.wasSuccessful() else '\nFAILED')
++    sys.exit(0 if r.wasSuccessful() else 1)
+diff -ruN db/Arkan-Project/wms/CHANGELOG.txt out/Arkan-Project/wms/CHANGELOG.txt
+--- db/Arkan-Project/wms/CHANGELOG.txt	2026-12-10 15:56:21.000000000 +0000
++++ out/Arkan-Project/wms/CHANGELOG.txt	2026-12-10 16:17:19.525471852 +0000
+@@ -6,6 +6,19 @@
+ يبقى رقم الإصدار 1.0.0 طوال مرحلة التأسيس. كل بناء يحمل تاريخه (مثل 1.0.0-20261210) ليعرف برنامج التحديث أنه أحدث.
+ الأرقام القديمة بين قوسين للمرجع فقط.
+ 
++  ▸ بناء 2026-12-10.3 (صحة التكاليف والاختبارات)
++- تصحيح FIFO: إلغاء سند إدخال أو إرجاع أو تسوية بعد صرف جزء من دفعته كان يُسجَّل بسعر خاطئ فتضيع قيمة من الدفاتر
++  (مثال: إدخال 10×5 ثم 10×8 ثم صرف 10 ثم إلغاء الإدخال الأول: كانت الآلية تُحمَّل 50 بدل 80).
++  القرار: السند الملغى «كأنه لم يكن» — يُستبعد مع قيد إلغائه، وتُعاد كلفة كل صرف لاحق من الدفعات الحقيقية (مثل الفاتورة المتأخرة).
++  أثر يجب معرفته: إلغاء سند قديم قد يغيّر قليلاً كلفة سندات صرف جاءت بعده لأصناف السند نفسه.
++- الإلغاء أصبح يعكس قيود السند نفسها في دفتر الحركة بدل إعادة اشتقاقها من نوع السند.
++- إخفاء التكاليف: من لا يملك «عرض التكاليف» كان يرى كلفة القطع المسلسلة والإصلاحات والإطارات وأدوات GET وتقرير الصيانة.
++  أصبح أي حقل رقمي يدل اسمه على مبلغ يُخفى تلقائياً، فالوحدات الجديدة محمية دون إضافة يدوية.
++- كلفة الآلية بتعريف واحد (app/costs.py): بطاقة الآلية وقائمة الآليات وعيد أصبحت تحسب القطع + الزيوت + الخدمات الخارجية + القطع المصلّحة،
++  مطابقة لتقرير كلفة الآليات (كانت البطاقة تحسب القطع فقط).
++- اختبارات جديدة: tests/test_domain.py (حفظ القيمة في 300 تسلسل عشوائي، تطابق البطاقة والتقارير، حارس يمر على كل المسارات بلا صلاحية التكاليف)
++  و tests/harness.py (خادم بمنفذ حر وقاعدة مؤقتة) — stdlib فقط.
++
+   ▸ بناء 2026-12-10.2 (أداء قاعدة البيانات)
+ - تكلفة FIFO: حساب الحركة يتجاوز الدفعات المستهلكة بالكامل بدل المرور عليها في كل قيد. النتائج مطابقة رقماً برقم
+   (قورنت 68 ألف حركة)، وترحيل سند صرف لصنف كثير الحركة أسرع نحو 3 مرات. التعديل في core.fifo_replay فقط (مؤشر أول دفعة غير فارغة).
+diff -ruN db/Arkan-Project/wms/README-AR.txt out/Arkan-Project/wms/README-AR.txt
+--- db/Arkan-Project/wms/README-AR.txt	2026-12-10 15:56:21.000000000 +0000
++++ out/Arkan-Project/wms/README-AR.txt	2026-12-10 16:17:19.535138875 +0000
+@@ -1,7 +1,7 @@
+ ﻿نظام إدارة مستودع المشروع
+ شركة أركان للمقاولات الإنشائية والتعهدات التعدينية ذ.م.م
+ ARKAN for Contracting Construction & Mining Work L.T.D
+-الإصدار 1.0.0-20261210.2
++الإصدار 1.0.0-20261210.3
+ ======================================================================
+ 
+ مزايا النظام — باختصار
+diff -ruN db/Arkan-Project/wms/README-EN.txt out/Arkan-Project/wms/README-EN.txt
+--- db/Arkan-Project/wms/README-EN.txt	2026-12-10 15:56:21.000000000 +0000
++++ out/Arkan-Project/wms/README-EN.txt	2026-12-10 16:17:19.535468470 +0000
+@@ -1,5 +1,5 @@
+ ﻿Project Warehouse Management System — ARKAN for Contracting Construction & Mining Work L.T.D
+-Version 1.0.0-20261210.2
++Version 1.0.0-20261210.3
+ 
+ FEATURES
+ - Top menu: Home, Warehouse, Repairs, Purchasing, Vouchers, Cost centers, Reports, Settings.
+diff -ruN db/Arkan-Project/wms/app/config.py out/Arkan-Project/wms/app/config.py
+--- db/Arkan-Project/wms/app/config.py	2026-12-10 15:56:21.000000000 +0000
++++ out/Arkan-Project/wms/app/config.py	2026-12-10 16:17:19.526123212 +0000
+@@ -37,7 +37,7 @@
+     PORT = 8080
+ OPEN_BROWSER = (_get('server', 'open_browser', 'yes').lower() not in ('no', '0', 'false'))
+ 
+-VERSION = '1.0.0-20261210.2'
++VERSION = '1.0.0-20261210.3'
+ DEVELOPER = 'Eng. Hamzeh N. Tarawneh'
+ DEVELOPER_AR = 'برمجة وتطوير: Eng. Hamzeh N. Tarawneh'
+ MAX_BODY = 40 * 1024 * 1024          # أقصى حجم طلب (للمرفقات)
+diff -ruN db/Arkan-Project/wms/app/core.py out/Arkan-Project/wms/app/core.py
+--- db/Arkan-Project/wms/app/core.py	2026-12-10 15:56:21.000000000 +0000
++++ out/Arkan-Project/wms/app/core.py	2026-12-10 16:17:19.527167530 +0000
+@@ -243,6 +243,16 @@
+     'by_category', 'by_month', 'by_machine', 'by_receiver', 'by_user', 'by_supplier', 'sums', 'monthly', 'top_machines',
+     'due_invoices', 'totals', 'move_value', 'pm_cost', 'oil_cost', 'cost_per_meter', 'partial_cost', 'avg_set_cost'}
+ KEEP_LISTS = {'by_category', 'by_month'}
++# قاعدة عامة: أي حقل رقمي يدل اسمه على مبلغ يُعدّ مالياً تلقائياً — فلا تحتاج الوحدات الجديدة لتذكّر إضافته إلى MONEY_KEYS
++MONEY_NAME = re.compile(r'(^|_)(cost|costs|value|price|amount|charge|paid|spend|spent)($|_)')
++NOT_MONEY = {'total_hours', 'total_in', 'total_out', 'total_barrels', 'total_liters', 'tax_rate', 'balance', 'cost_center'}
++
++
++def is_money_key(k, v):
++    if k in MONEY_KEYS:
++        return True
++    return (k not in NOT_MONEY and isinstance(k, str) and MONEY_NAME.search(k) is not None
++            and (v is None or (isinstance(v, (int, float)) and not isinstance(v, bool))))
+ 
+ 
+ def strip_money(obj):
+@@ -250,7 +260,7 @@
+     if isinstance(obj, dict):
+         out = {}
+         for k, v in obj.items():
+-            if k in MONEY_KEYS and not (k in KEEP_LISTS and isinstance(v, list) and v and 'qty' in (v[0] or {})):
++            if is_money_key(k, v) and not (k in KEEP_LISTS and isinstance(v, list) and v and 'qty' in (v[0] or {})):
+                 continue
+             out[k] = strip_money(v)
+         return out
+@@ -925,20 +935,21 @@
+         params.append(text(q.get('type')))
+     m0 = today()[:8] + '01'
+     y0 = today()[:4] + '-01-01'
+-    rows = all_rows(conn, "SELECT m.*, "
+-                          "(SELECT COALESCE(SUM(CASE WHEN v.type='OUT' THEN v.total ELSE -v.total END),0) FROM vouchers v "
+-                          " WHERE v.machine_id=m.id AND v.status='posted' AND v.type IN ('OUT','RET') AND v.date>=?) AS cost_month, "
+-                          "(SELECT COALESCE(SUM(CASE WHEN v.type='OUT' THEN v.total ELSE -v.total END),0) FROM vouchers v "
+-                          " WHERE v.machine_id=m.id AND v.status='posted' AND v.type IN ('OUT','RET') AND v.date>=?) AS cost_year "
+-                          "FROM machines m WHERE %s ORDER BY CASE m.fleet WHEN 'heavy' THEN 0 WHEN 'support' THEN 1 ELSE 2 END, m.code LIMIT ?" % ' AND '.join(where),
+-                    [m0, y0] + params + [max(1, min(int_or(q.get('limit'), 500), 2000))])
++    rows = all_rows(conn, "SELECT m.* FROM machines m WHERE %s ORDER BY CASE m.fleet WHEN 'heavy' THEN 0 WHEN 'support' THEN 1 ELSE 2 END, "
++                          "m.code LIMIT ?" % ' AND '.join(where), params + [max(1, min(int_or(q.get('limit'), 500), 2000))])
++    from .costs import machine_costs
++    mids = [r['id'] for r in rows]
++    cm, cy = machine_costs(conn, m0, mids=mids), machine_costs(conn, y0, mids=mids)
++    for r in rows:
++        r['cost_month'] = cm.get(r['id'], {}).get('total', 0.0)
++        r['cost_year'] = cy.get(r['id'], {}).get('total', 0.0)
+     return rows
+ 
+ 
+-def machine_net_cost(conn, mid, date_from='0000-00-00', date_to='9999-12-31'):
+-    return scalar(conn, "SELECT COALESCE(SUM(CASE WHEN type='OUT' THEN total ELSE -total END),0) FROM vouchers "
+-                        "WHERE machine_id=? AND status='posted' AND type IN ('OUT','RET') AND date>=? AND date<=?",
+-                  (mid, date_from, date_to)) or 0
++def machine_net_cost(conn, mid, date_from='', date_to=''):
++    """إجمالي كلفة الآلية (قطع + خدمات خارجية + قطع مصلّحة + زيوت) — التعريف الموحّد في app/costs.py"""
++    from .costs import machine_total
++    return machine_total(conn, mid, date_from, date_to)
+ 
+ 
+ SN_RANGE = re.compile(r'(?<![A-Z0-9])([A-Z0-9]{3})(?:\s*(\d+)\s*-\s*(\d+|UP))?(?=$|[^A-Z0-9])')
+@@ -1113,7 +1124,7 @@
+ 
+ 
+ # ================================================================ حركة المخزون والتكلفة
+-def post_move(conn, item_id, delta, unit_cost, voucher_id, line_id, ts, user_id, note='', revalue=False):
++def post_move(conn, item_id, delta, unit_cost, voucher_id, line_id, ts, user_id, note=''):
+     """
+     القيد الوحيد الذي يغيّر رصيد الصنف. التكلفة بطريقة «الوارد أولاً يُصرف أولاً» (FIFO) حسب السعر الإفرادي لكل توريد:
+     - الوارد: دفعة جديدة بسعر سطره (الإدخال بسعر فاتورته)
+@@ -1161,23 +1172,28 @@
+             chunk = lids[i:i + 500]
+             for x in all_rows(conn, 'SELECT id, unit_cost, qty FROM voucher_lines WHERE id IN (%s)' % ','.join('?' * len(chunk)), chunk):
+                 line_cost[x['id']] = x
+-    lots, draws, cost, seen = [], {}, {}, {}
++    # السند الملغى = كأنه لم يكن: قيده الأصلي وقيد إلغائه يحملان نفس (voucher_id, line_id) فيُستبعدان معاً من الدفعات،
++    # فتُحسب كل الحركات اللاحقة من الدفعات الحقيقية فقط (مثل منطق الفاتورة المتأخرة).
++    seen_keys, void = {}, set()
++    for r in rows:
++        if r['voucher_id'] and r['line_id']:
++            k = (r['voucher_id'], r['line_id'])
++            if k in seen_keys:
++                void.add(k)
++            else:
++                seen_keys[k] = r
++    lots, draws, cost = [], {}, {}
+     lot_of_row = {}
++    short = []          # صادر سبق وارده بعد استبعاد ملغى: [رقم القيد، الكمية الناقصة] يُغطّى من أول دفعة لاحقة
+     q = 0.0
+     acc = {'head': 0}   # أول دفعة غير فارغة: كل ما قبلها فارغ، فلا حاجة للمرور عليه
+ 
+-    def put(i, k):
+-        lots[i]['remaining'] += k
+-        if i < acc['head']:
+-            acc['head'] = i
+-
+-    def take(n, prefer=None):
+-        """يسحب n من الدفعات (الدفعة المفضّلة أولاً ثم الأقدم) ويعيد قائمة (رقم الدفعة، الكمية، السعر)"""
++    def take(n):
++        """يسحب n من أقدم الدفعات ويعيد قائمة (رقم الدفعة، الكمية، السعر)"""
+         got = []
+         while acc['head'] < len(lots) and lots[acc['head']]['remaining'] <= EPS:
+             acc['head'] += 1
+-        order = ([prefer] if prefer is not None else []) + [i for i in range(acc['head'], len(lots)) if i != prefer]
+-        for i in order:
++        for i in range(acc['head'], len(lots)):
+             if n <= EPS:
+                 break
+             L = lots[i]
+@@ -1187,42 +1203,43 @@
+             L['remaining'] -= k
+             n -= k
+             got.append((i, k, L['unit_cost']))
+-        if n > EPS:      # رصيد سالب قديم: آخر سعر معروف
+-            last = lots[-1]['unit_cost'] if lots else 0.0
+-            got.append((None, n, last))
+-        return got
++        return got, n
++
++    def unit_cost_of(got, n_total, fallback):
++        return sum(k * uc for _, k, uc in got) / n_total if n_total > EPS else fallback
+ 
+     for r in rows:
+         cin, cout = float(r['qty_in'] or 0), float(r['qty_out'] or 0)
+         key = (r['voucher_id'], r['line_id'])
+-        orig = seen.get(key) if r['voucher_id'] and r['line_id'] else None
+         c = float(r['unit_cost'] or 0)
+-        if cin > EPS:
+-            if orig is not None and orig['dir'] == 'out':          # إلغاء صرف: تعود الكميات لدفعاتها
+-                for i, k, uc in orig['draws']:
+-                    if i is not None:
+-                        put(i, k)
+-                c = orig['cost']
+-            else:
+-                if r['vtype'] in ('IN', 'OPEN') and r['line_id'] in line_cost:
+-                    c = float(line_cost[r['line_id']]['unit_cost'] or 0)
+-                lots.append({'ledger_id': r['id'], 'ts': r['ts'], 'qty': cin, 'remaining': cin, 'unit_cost': c, 'vtype': r['vtype'],
+-                             'voucher_id': r['voucher_id'], 'voucher_no': r['vno'], 'date': r['vdate'] or (r['ts'] or '')[:10],
+-                             'invoice_id': r['invoice_id'], 'invoice_no': r['invoice_no'] or '', 'supplier': r['supplier'] or ''})
+-                lot_of_row[r['id']] = len(lots) - 1
+-                if orig is None and r['line_id']:
+-                    seen[key] = {'dir': 'in', 'lot': len(lots) - 1, 'cost': c}
++        if key in void:                                  # قيد ملغى أو قيد إلغائه: لا أثر على الدفعات
++            first = seen_keys[key]
++            if first['id'] != r['id']:
++                c = float(first['_new'][0]) if '_new' in first else float(first['unit_cost'] or 0)
++            q += cin - cout
++        elif cin > EPS:
++            if r['vtype'] in ('IN', 'OPEN') and r['line_id'] in line_cost:
++                c = float(line_cost[r['line_id']]['unit_cost'] or 0)
++            lots.append({'ledger_id': r['id'], 'ts': r['ts'], 'qty': cin, 'remaining': cin, 'unit_cost': c, 'vtype': r['vtype'],
++                         'voucher_id': r['voucher_id'], 'voucher_no': r['vno'], 'date': r['vdate'] or (r['ts'] or '')[:10],
++                         'invoice_id': r['invoice_id'], 'invoice_no': r['invoice_no'] or '', 'supplier': r['supplier'] or ''})
++            li = len(lots) - 1
++            lot_of_row[r['id']] = li
++            while short and lots[li]['remaining'] > EPS:  # تغطية صادر سابق لم تكفه الدفعات
++                s_ = short[0]
++                k = min(s_[1], lots[li]['remaining'])
++                lots[li]['remaining'] -= k
++                s_[1] -= k
++                draws[s_[0]].append((li, k, c))
++                if s_[1] <= EPS:
++                    short.pop(0)
+             q += cin
+         elif cout > EPS:
+-            if orig is not None and orig['dir'] == 'in':            # إلغاء وارد: يُخصم من دفعته نفسها بسعرها
+-                got = take(cout, orig['lot'])
+-                c = orig['cost']
+-            else:
+-                got = take(cout)
+-                c = sum(k * uc for _, k, uc in got) / cout
+-                if orig is None and r['line_id']:
+-                    seen[key] = {'dir': 'out', 'draws': got, 'cost': c}
+-                draws[r['id']] = got
++            got, left = take(cout)
++            draws[r['id']] = got
++            if left > EPS:
++                short.append([r['id'], left])
++            c = unit_cost_of(got, cout - left, lots[-1]['unit_cost'] if lots else c)
+             q -= cout
+         cost[r['id']] = c
+         while acc['head'] < len(lots) and lots[acc['head']]['remaining'] <= EPS:
+@@ -1232,6 +1249,18 @@
+         rem = sum(L['remaining'] for L in active if L['remaining'] > EPS)
+         unit_val = val / rem if rem > EPS else (lots[-1]['unit_cost'] if lots else c)
+         r['_new'] = (r6(c), r6(q) if abs(q) > 1e-7 else 0.0, r6(unit_val))
++    # الصادر الذي غُطّي لاحقاً: كلفته من الدفعات التي غطّته؛ وما بقي بلا دفعة (رصيد سالب قديم) بآخر سعر معروف
++    last = lots[-1]['unit_cost'] if lots else 0.0
++    open_short = {s_[0]: s_[1] for s_ in short}
++    for r in rows:
++        if r['id'] in draws:
++            got = draws[r['id']]
++            if r['id'] in open_short:
++                got.append((None, open_short[r['id']], last))
++            cout = float(r['qty_out'] or 0)
++            c = unit_cost_of(got, cout, last)
++            cost[r['id']] = c
++            r['_new'] = (r6(c),) + r['_new'][1:]
+     if write:
+         touched = set()
+         for r in rows:
+@@ -1591,22 +1620,16 @@
+                 raise AppError('لا يمكن إلغاء سند الصرف لوجود سند إرجاع مرتبط بنفس الأصناف لهذه الآلية — ألغِ سند الإرجاع أولاً')
+     if v['type'] == 'CUS' and scalar(conn, "SELECT COUNT(*) FROM vouchers WHERE type='CUR' AND custody_id=? AND status='posted'", (vid,)):
+         raise AppError('لا يمكن إلغاء سند العهدة لوجود سندات إرجاع مرتبطة به — ألغِها أولاً')
+-    for ln in lines:
+-        if v['type'] == 'CUR':
++    if v['type'] == 'CUR':
++        for ln in lines:
+             conn.execute('UPDATE voucher_lines SET %s=%s-? WHERE id=?' % (('returned_qty',) * 2 if ln['cond'] == 'good' else ('closed_qty',) * 2),
+                          (ln['qty'], ln['src_line_id']))
+-            if ln['cond'] != 'good':
+-                continue
+-            delta, revalue = -ln['qty'], True
+-        elif v['type'] in ('IN', 'OPEN', 'RET'):
+-            delta, revalue = -ln['qty'], True
+-        elif v['type'] in ('OUT', 'EXT', 'CUS'):
+-            delta, revalue = ln['qty'], False
+-        else:
+-            delta, revalue = -ln['qty'], False
++    # الإلغاء يعكس قيود السند نفسها في دفتر الحركة (لا يُعاد اشتقاقها من نوع السند)؛
++    # قيد الإلغاء يحمل نفس (السند، السطر) فتعامله FIFO مع أصله «كأنه لم يكن»
++    for mv in all_rows(conn, 'SELECT item_id, line_id, qty_in, qty_out, unit_cost FROM stock_ledger WHERE voucher_id=? ORDER BY id DESC', (vid,)):
+         try:
+-            post_move(conn, ln['item_id'], delta, ln['unit_cost'], vid, ln['id'], ts, user['id'],
+-                      'إلغاء %s' % v['no'], revalue=revalue)
++            post_move(conn, mv['item_id'], float(mv['qty_out'] or 0) - float(mv['qty_in'] or 0), mv['unit_cost'], vid, mv['line_id'], ts,
++                      user['id'], 'إلغاء %s' % v['no'])
+         except AppError as e:
+             raise AppError('لا يمكن إلغاء السند — ' + e.message)
+     conn.execute("UPDATE vouchers SET status='cancelled', cancelled_by=?, cancelled_at=?, cancel_reason=? WHERE id=?",
+diff -ruN db/Arkan-Project/wms/app/costs.py out/Arkan-Project/wms/app/costs.py
+--- db/Arkan-Project/wms/app/costs.py	1970-01-01 00:00:00.000000000 +0000
++++ out/Arkan-Project/wms/app/costs.py	2026-12-10 16:17:19.527121234 +0000
+@@ -0,0 +1,93 @@
++# -*- coding: utf-8 -*-
++"""كلفة الآلية — تعريف واحد يستخدمه كل من يعرض كلفة آلية (بطاقة الآلية، قائمة الآليات، تقارير الكلفة، عيد).
++
++الكلفة = قطع (صرف − إرجاع) + خدمات خارجية (إنجازات عمل غير مرتبطة بإرسال قطعة) + قطع مصلّحة/مستعملة (عند التركيب) + زيوت وسوائل (باللتر).
++بند كلفة جديد يُضاف هنا فقط."""
++from .db import all_rows
++
++PARTS = ('parts', 'external', 'repaired_units', 'lube')
++
++
++def _dc(col, f, t, params):
++    c = ''
++    if f:
++        c += ' AND %s >= ?' % col
++        params.append(f)
++    if t:
++        c += ' AND %s <= ?' % col
++        params.append(t)
++    return c
++
++
++def _in(col, mids, params):
++    if mids is None:
++        return ''
++    ids = [int(m) for m in mids] or [0]
++    params.extend(ids)
++    return ' AND %s IN (%s)' % (col, ','.join('?' * len(ids)))
++
++
++def machine_costs(conn, f='', t='', site='', mids=None):
++    """{machine_id: {parts, vouchers, external, wcs, repaired_units, lube, total}} للفترة [f, t] (فارغ = بلا حد).
++    site: موقع الصرف للقطع، وموقع الآلية للخدمات، وموقع التركيب للقطع المصلّحة (كما في تقرير كلفة الآليات)."""
++    out = {}
++
++    def slot(mid):
++        return out.setdefault(mid, {'parts': 0.0, 'vouchers': 0, 'external': 0.0, 'wcs': 0, 'repaired_units': 0.0, 'lube': 0.0})
++
++    p = []
++    sql = ("SELECT v.machine_id AS mid, COALESCE(SUM(CASE WHEN v.type='OUT' THEN v.total ELSE -v.total END),0) AS c, "
++           "COUNT(DISTINCT CASE WHEN v.type='OUT' THEN v.id END) AS n FROM vouchers v "
++           "WHERE v.status='posted' AND v.type IN ('OUT','RET') AND v.machine_id IS NOT NULL")
++    sql += _dc('v.date', f, t, p)
++    if site:
++        sql += ' AND v.site=?'
++        p.append(site)
++    sql += _in('v.machine_id', mids, p) + ' GROUP BY v.machine_id'
++    for r in all_rows(conn, sql, p):
++        s = slot(r['mid'])
++        s['parts'], s['vouchers'] = r['c'] or 0, r['n'] or 0
++
++    p = []
++    sql = ("SELECT w.machine_id AS mid, SUM(w.cost) AS c, COUNT(*) AS n FROM work_completions w JOIN machines m ON m.id=w.machine_id "
++           "WHERE w.status='active' AND w.repair_event_id IS NULL AND w.cost>0")
++    sql += _dc('w.date', f, t, p)
++    if site:
++        sql += ' AND m.site=?'
++        p.append(site)
++    sql += _in('w.machine_id', mids, p) + ' GROUP BY w.machine_id'
++    for r in all_rows(conn, sql, p):
++        s = slot(r['mid'])
++        s['external'], s['wcs'] = r['c'] or 0, r['n'] or 0
++
++    p = []
++    sql = "SELECT e.machine_id AS mid, SUM(e.cost) AS c FROM unit_events e WHERE e.type='mount' AND e.voucher_id IS NULL"
++    sql += _dc('e.date', f, t, p)
++    if site:
++        sql += ' AND e.site=?'
++        p.append(site)
++    sql += _in('e.machine_id', mids, p) + ' GROUP BY e.machine_id'
++    for r in all_rows(conn, sql, p):
++        if r['mid'] is not None:
++            slot(r['mid'])['repaired_units'] = r['c'] or 0
++
++    p = []
++    sql = "SELECT machine_id AS mid, SUM(cost) AS c FROM lube_entries WHERE status='active'"
++    sql += _dc('date', f, t, p)
++    sql += _in('machine_id', mids, p) + ' GROUP BY machine_id'
++    for r in all_rows(conn, sql, p):
++        if r['mid'] is not None:
++            slot(r['mid'])['lube'] = r['c'] or 0
++
++    for s in out.values():
++        s['total'] = sum(s[k] for k in PARTS)
++    return out
++
++
++def empty():
++    return {'parts': 0.0, 'vouchers': 0, 'external': 0.0, 'wcs': 0, 'repaired_units': 0.0, 'lube': 0.0, 'total': 0.0}
++
++
++def machine_total(conn, mid, f='', t=''):
++    """إجمالي كلفة آلية واحدة للفترة"""
++    return machine_costs(conn, f, t, mids=[mid]).get(mid, empty())['total']
+diff -ruN db/Arkan-Project/wms/app/reports.py out/Arkan-Project/wms/app/reports.py
+--- db/Arkan-Project/wms/app/reports.py	2026-12-10 15:56:21.000000000 +0000
++++ out/Arkan-Project/wms/app/reports.py	2026-12-10 16:17:19.526646577 +0000
+@@ -142,16 +142,6 @@
+                           "COUNT(DISTINCT CASE WHEN v.type='OUT' THEN v.id END) AS vouchers "
+                           "FROM machines m LEFT JOIN vouchers v ON v.machine_id=m.id AND v.status='posted' "
+                           "AND v.type IN ('OUT','RET') %s WHERE m.active=1 %s GROUP BY m.id" % (dc, tcond), params)
+-    # الخدمات الخارجية = إنجازات العمل غير المرتبطة بإرسال قطعة (ورش في الموقع)، بكلفة فواتيرها
+-    wmap = {}
+-    xparams = []
+-    xdc = _dc('w.date', f, t, xparams)
+-    if site:
+-        xdc += ' AND m.site=?'
+-        xparams.append(site)
+-    for r in all_rows(conn, "SELECT w.machine_id, SUM(w.cost) AS c, COUNT(*) AS n FROM work_completions w JOIN machines m ON m.id=w.machine_id "
+-                            "WHERE w.status='active' AND w.repair_event_id IS NULL AND w.cost>0 %s GROUP BY w.machine_id" % xdc, xparams):
+-        wmap[r['machine_id']] = {'external': r['c'] or 0, 'wcs': r['n']}
+     hparams = []
+     hdc = _dc('d', f, t, hparams)
+     hmap = {r['machine_id']: r for r in all_rows(conn, "SELECT machine_id, MIN(h) AS hmin, MAX(h) AS hmax, COUNT(*) AS n FROM ("
+@@ -159,25 +149,11 @@
+                                                        "AND hour_meter > 0 AND machine_id IS NOT NULL UNION ALL "
+                                                        "SELECT machine_id, reading, date FROM meter_readings WHERE reading > 0"
+                                                        ") WHERE 1=1 %s GROUP BY machine_id" % hdc, hparams)}
+-    uparams = []
+-    udc = _dc('e.date', f, t, uparams)
+-    if site:
+-        udc += ' AND e.site=?'
+-        uparams.append(site)
+-    umap = {r['machine_id']: r['cost'] for r in all_rows(conn, "SELECT e.machine_id, SUM(e.cost) AS cost FROM unit_events e "
+-                                                              "WHERE e.type='mount' AND e.voucher_id IS NULL %s GROUP BY e.machine_id" % udc, uparams)}
+-    lparams = []
+-    ldc = _dc('date', f, t, lparams)
+-    lmap = {r['machine_id']: r['c'] for r in all_rows(conn, "SELECT machine_id, SUM(cost) AS c FROM lube_entries WHERE status='active' %s "
+-                                                           "GROUP BY machine_id" % ldc, lparams)}
++    from .costs import machine_costs, empty
++    cmap = machine_costs(conn, f, t, site)        # تعريف كلفة الآلية الموحّد (app/costs.py)
+     for r in rows:
+-        w = wmap.get(r['id'], {})
+         h = hmap.get(r['id'])
+-        r['external'] = w.get('external') or 0
+-        r['wcs'] = w.get('wcs') or 0
+-        r['repaired_units'] = umap.get(r['id']) or 0
+-        r['lube'] = lmap.get(r['id']) or 0
+-        r['total'] = r['parts'] + r['external'] + r['repaired_units'] + r['lube']
++        r.update({k: v for k, v in cmap.get(r['id'], empty()).items() if k != 'vouchers'})
+         r['hours'] = (h['hmax'] - h['hmin']) if h and h['n'] >= 2 else 0
+         r['cost_per_hour'] = r['total'] / r['hours'] if r['hours'] > 0 else None
+     rows.sort(key=lambda x: -x['total'])
+diff -ruN db/Arkan-Project/wms/installer/ArkanWMS.iss out/Arkan-Project/wms/installer/ArkanWMS.iss
+--- db/Arkan-Project/wms/installer/ArkanWMS.iss	2026-12-10 15:56:21.000000000 +0000
++++ out/Arkan-Project/wms/installer/ArkanWMS.iss	2026-12-10 16:17:19.534556811 +0000
+@@ -1,6 +1,6 @@
+ ﻿; ARKAN Warehouse & Maintenance System - Windows setup wizard (Inno Setup 6.3 or newer)
+ ; Build it with build-setup.bat (it prepares the files, then compiles this script).
+-#define AppVer "1.0.0-20261210.2"
++#define AppVer "1.0.0-20261210.3"
+ 
+ [Setup]
+ AppId={{6F1A9C3E-2B4D-4E8F-9A71-3C5D7E9B1F20}
+diff -ruN db/Arkan-Project/wms/static/index.html out/Arkan-Project/wms/static/index.html
+--- db/Arkan-Project/wms/static/index.html	2026-12-10 15:56:21.000000000 +0000
++++ out/Arkan-Project/wms/static/index.html	2026-12-10 16:17:19.529313145 +0000
+@@ -11,7 +11,7 @@
+ <meta name="apple-mobile-web-app-capable" content="yes">
+ <meta name="mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-title" content="مستودع أركان">
+-<link rel="stylesheet" href="/css/app.css?v=1.0.0-20261210.2">
++<link rel="stylesheet" href="/css/app.css?v=1.0.0-20261210.3">
+ </head>
+ <body>
+ <div id="auth" class="hidden"></div>
+@@ -49,19 +49,19 @@
+ <div id="toasts"></div>
+ <div id="tip"></div>
+ <div id="print-area"></div>
+-<script src="/js/i18n.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/core.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/pages-stock.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/pages-ops.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/pages-reports.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/pages-admin.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/pages-v11.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/pages-pm.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/pages-comp.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/pages-get.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/pages-tires.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/pages-notify.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/pages-oils.js?v=1.0.0-20261210.2"></script>
+-<script src="/js/boot.js?v=1.0.0-20261210.2"></script>
++<script src="/js/i18n.js?v=1.0.0-20261210.3"></script>
++<script src="/js/core.js?v=1.0.0-20261210.3"></script>
++<script src="/js/pages-stock.js?v=1.0.0-20261210.3"></script>
++<script src="/js/pages-ops.js?v=1.0.0-20261210.3"></script>
++<script src="/js/pages-reports.js?v=1.0.0-20261210.3"></script>
++<script src="/js/pages-admin.js?v=1.0.0-20261210.3"></script>
++<script src="/js/pages-v11.js?v=1.0.0-20261210.3"></script>
++<script src="/js/pages-pm.js?v=1.0.0-20261210.3"></script>
++<script src="/js/pages-comp.js?v=1.0.0-20261210.3"></script>
++<script src="/js/pages-get.js?v=1.0.0-20261210.3"></script>
++<script src="/js/pages-tires.js?v=1.0.0-20261210.3"></script>
++<script src="/js/pages-notify.js?v=1.0.0-20261210.3"></script>
++<script src="/js/pages-oils.js?v=1.0.0-20261210.3"></script>
++<script src="/js/boot.js?v=1.0.0-20261210.3"></script>
+ </body>
+ </html>
