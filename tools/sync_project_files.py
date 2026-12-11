@@ -9,7 +9,8 @@ DEST defaults to /mnt/project-files/Arkan-WH
   that are no longer tracked.
 - Refuses to run if any tracked file looks like a secret (*.key, .env, PEM,
   or a single 64-hex line like arkan-release.key).
-- Verifies SHA-256 of every copied file and writes DEST/MANIFEST.sha256.
+- Verifies SHA-256 of every copied file and writes DEST/MANIFEST.sha256
+  (images: presence only, because project-files storage re-encodes them).
 - Warns about secret-looking files anywhere under the project-files root.
 Exit code 0 = mirror identical to the repo.
 """
@@ -23,6 +24,9 @@ import sys
 DEFAULT_DEST = '/mnt/project-files/Arkan-WH'
 SECRET_NAME = re.compile(r'(\.key|\.pem|\.p12|\.pfx)$|(^|/)\.env(\.|$)', re.I)
 HEX64 = re.compile(rb'^\s*[0-9a-fA-F]{64}\s*$')
+# Claude project-files storage re-encodes images after upload, so their bytes
+# never match git. They are copied when missing and checked for presence only.
+IMAGES = re.compile(r'\.(png|jpe?g|gif|webp)$', re.I)
 
 
 def sha256(path):
@@ -100,7 +104,7 @@ def main():
     for f in files:
         src, dst = os.path.join(repo, f), os.path.join(dest, f)
         digest = sha256(src)
-        if not os.path.exists(dst) or sha256(dst) != digest:
+        if not os.path.exists(dst) or (not IMAGES.search(f) and sha256(dst) != digest):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copyfile(src, dst)
             copied += 1
@@ -108,7 +112,8 @@ def main():
     with open(os.path.join(dest, 'MANIFEST.sha256'), 'w', encoding='utf-8') as m:
         m.write(f'# Arkan-WH main @ {head}\n' + '\n'.join(lines) + '\n')
 
-    mismatched = [f for f in files if sha256(os.path.join(dest, f)) != sha256(os.path.join(repo, f))]
+    mismatched = [f for f in files if not os.path.exists(os.path.join(dest, f))
+                  or (not IMAGES.search(f) and sha256(os.path.join(dest, f)) != sha256(os.path.join(repo, f)))]
     if mismatched:
         print('FAILED: files differ after copy:', ', '.join(mismatched[:10]))
         return 1
