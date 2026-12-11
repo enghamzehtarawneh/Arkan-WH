@@ -149,6 +149,17 @@ class Prefs(unittest.TestCase):
         self.assertEqual(a.call('GET', '/api/me/prefs/dash_widgets')[1]['data'], v)
         self.assertEqual(b.call('GET', '/api/me/prefs/dash_widgets')[1].get('data'), None)
 
+    def test_tours_state_per_user(self):
+        """حالة الجولات التعليمية: لكل مستخدم وحده، ومسموحة من أي جهاز"""
+        a, b = SRV.client(*STORE), SRV.client(*MECH)
+        self.assertEqual(a.call('GET', '/api/me/prefs/tours')[1].get('data'), None)
+        v = {'done': {'out': 1797019976442}, 'seen': 1}
+        self.assertEqual(a.call('PUT', '/api/me/prefs/tours', {'data': v})[0], 200)
+        self.assertEqual(a.call('GET', '/api/me/prefs/tours')[1]['data'], v)
+        self.assertEqual(b.call('GET', '/api/me/prefs/tours')[1].get('data'), None)
+        from app import web
+        self.assertIn('/api/me/prefs/tours', web.DEVICE_FREE)
+
     def test_unknown_key_and_size(self):
         c = SRV.client(*STORE)
         self.assertEqual(c.call('GET', '/api/me/prefs/evil')[0], 404)

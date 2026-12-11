@@ -26,7 +26,7 @@ DEVICE_COOKIE = 'wms_device'
 DEVICE_FREE = {'/api/login', '/api/logout', '/api/setup', '/api/me/password', '/api/ai/chat', '/api/export',
                '/api/dev/recover', '/api/devices/register', '/api/notify/me', '/api/notify/me/reset', '/api/notify/me/test',
                '/api/pm/meters', '/api/oils/entries', '/api/oils/none',
-               '/api/shift-notes', '/api/shift-notes/ack', '/api/me/prefs/dash_widgets'}  # العدادات ونموذج الزيوت مسموحة من أي جهاز (الهاتف)؛ الصرف والاعتماد من الجهاز المعتمد فقط
+               '/api/shift-notes', '/api/shift-notes/ack', '/api/me/prefs/dash_widgets', '/api/me/prefs/tours'}  # العدادات ونموذج الزيوت مسموحة من أي جهاز (الهاتف)؛ الصرف والاعتماد من الجهاز المعتمد فقط
 STOCK_PREFIX = ('/api/vouchers', '/api/units', '/api/stocktakes', '/api/import', '/api/repairs', '/api/tyres')
 MIME = {'.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
         '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon',

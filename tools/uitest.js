@@ -564,6 +564,44 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
     if (await page.locator('#modals .overlay').count()) throw new Error('reservation prompt should not appear');
   });
 
+  await step('flow guided tours: menu by permission, full OUT tour saved as done, Escape, PR tour opens a request, welcome once', async () => {
+    await nav('/dashboard'); await page.evaluate(() => { document.querySelector('#modals').innerHTML = ''; });
+    const AR = /[؀-ۿ]/;
+    await page.locator('#tour-btn').click(); await page.locator('#tour-menu .tm-it').first().waitFor({ timeout: 4000 });
+    const items = await page.locator('#tour-menu .tm-it').count(); if (items !== 3) throw new Error('admin should see 3 tours, got ' + items);
+    if (LANG === 'en' && AR.test(await page.locator('#tour-menu').textContent())) throw new Error('Arabic text in tour menu (en)');
+    await page.locator('#tour-menu [data-tour=out]').click(); await page.waitForFunction(() => location.hash === '#/vouchers/new/OUT' && document.querySelector('#tour-pop.center'), null, { timeout: 8000 });
+    let guard = 0;
+    while (!(await page.locator('#tour-pop.done').count()) && guard++ < 12) {
+      await page.locator('#tour-pop [data-tp=next]').click(); await sleep(150);
+      if (!(await page.locator('#tour-pop.done').count())) {
+        const ok = await page.evaluate(() => { const s = document.querySelector('#tour-spot'), r = s.getBoundingClientRect(), p = document.querySelector('#tour-pop').getBoundingClientRect(); return !s.hidden && r.width > 20 && r.height > 20 && p.top >= 0 && p.bottom <= innerHeight + 1 && p.left >= 0 && p.right <= innerWidth + 1; });
+        if (!ok) throw new Error('step ' + guard + ': spotlight hidden or bubble off screen');
+      }
+    }
+    if (LANG === 'en' && AR.test(await page.locator('#tour-pop').textContent())) throw new Error('Arabic text in tour bubble (en)');
+    await page.locator('#tour-pop [data-tp=next]').click(); await sleep(400);
+    if (await page.locator('#tour-pop').count()) throw new Error('tour bubble still open after Finish');
+    const st = await api('GET', '/api/me/prefs/tours'); if (!(st.data && st.data.done && st.data.done.out)) throw new Error('OUT tour not saved as done: ' + JSON.stringify(st));
+    await page.locator('#tour-btn').click(); await page.locator('#tour-menu [data-tour=oils]').click(); await page.locator('#tour-pop').waitFor({ timeout: 8000 });
+    await page.keyboard.press('Escape'); await sleep(200); if (await page.locator('#tour-pop, #tour-spot').count()) throw new Error('Escape did not close the tour');
+    await page.locator('#tour-btn').click(); await page.locator('#tour-menu [data-tour=pr]').click(); await page.locator('#tour-pop.center').waitFor({ timeout: 8000 });
+    for (let i = 0; i < 3; i++) { await page.locator('#tour-pop [data-tp=next]').click(); await sleep(250); }
+    await page.waitForFunction(() => /^#\/prs\/\d+$/.test(location.hash) || !document.querySelector('#tour-pop'), null, { timeout: 8000 }); await settled(); await sleep(300);
+    if (/^#\/prs\/\d+$/.test(await page.evaluate(() => location.hash))) { if (!(await page.locator('#tour-pop').count())) throw new Error('PR tour lost after opening the request'); }
+    await page.evaluate(() => tourEnd(false));
+    // ترحيب أول دخول لأمين المستودع، مرة واحدة فقط
+    const c3 = await browser.newContext({ viewport: { width: 1280, height: 800 } }); await c3.addInitScript(l => localStorage.setItem('wms_lang', l), LANG);
+    const p3 = await c3.newPage(); p3.on('pageerror', e => R.errors.push('tour :: ' + e.message));
+    const login3 = async () => { await p3.goto(BASE + '/'); await p3.locator('#lu').fill('store'); await p3.locator('#lp').fill('store123'); await p3.locator('#login-f button[type=submit]').click(); await p3.waitForSelector('#tour-btn', { timeout: 10000 }); };
+    await login3(); await p3.locator('#tour-welcome').waitFor({ timeout: 5000 });
+    await p3.locator('#tw-later').click(); await p3.reload(); await p3.waitForSelector('#tour-btn', { timeout: 10000 }); await sleep(1200);
+    if (await p3.locator('#tour-welcome').count()) throw new Error('welcome shown twice');
+    if (await p3.locator('#tour-menu [data-tour]').count()) throw new Error('menu open by itself');
+    await p3.locator('#tour-btn').click(); const n3 = await p3.locator('#tour-menu .tm-it').count(); if (n3 !== 1) throw new Error('storekeeper should see only the OUT tour, got ' + n3);
+    await c3.close();
+  });
+
   // ---------- monitoring device (non-localhost IP) with storekeeper
   if (ONLY === 'all' || ONLY === 'device') await step('device monitoring mode', async () => {
     const ip = execSync("hostname -I").toString().trim().split(/\s+/)[0];
