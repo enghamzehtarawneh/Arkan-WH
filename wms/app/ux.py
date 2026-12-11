@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS user_prefs (
 
 PRIORITIES = ('urgent', 'follow', 'info')
 NOTE_ROLES = ('all', 'storekeeper', 'mech_engineer', 'maint_manager', 'store_manager', 'admin')
-PREF_KEYS = {'dash_widgets'}
+PREF_KEYS = {'dash_widgets', 'tours'}
 NOTE_HOURS = 36          # مذكرة الوردية تظهر عند الدخول خلال هذه المدة
 OIL_PERMS = ('wo_view', 'wo_manage', 'machines_view', 'machines_manage', 'reports', 'issue_create', 'maint_settings')
 PM_PERMS = ('machines_view', 'wo_view', 'wo_manage', 'machines_manage', 'issue_create')
