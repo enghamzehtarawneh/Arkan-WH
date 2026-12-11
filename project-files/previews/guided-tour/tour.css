@@ -1,0 +1,73 @@
+/* معاينة: الجولة التعليمية — يعتمد على Tokens في ux.css (ألوان أركان + الوضع الداكن) */
+.tour-btn { height: 40px; border-radius: 20px; border: 1px solid rgba(255,253,247,.35); background: rgba(255,253,247,.08); color: #fff; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; cursor: pointer; font: inherit; font-size: var(--fs-sm); position: relative; white-space: nowrap; }
+.tour-btn:hover, .tour-btn:focus-visible { background: rgba(255,253,247,.18); outline: none; }
+.tour-btn .tb-n { position: absolute; top: -4px; inset-inline-end: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--machine); color: var(--machine-ink); font: 700 11px/18px var(--font-num); text-align: center; padding: 0 4px; }
+@media (max-width: 960px) { .tour-btn .tb-l { display: none; } .tour-btn { width: 40px; padding: 0; justify-content: center; } }
+
+/* الإضاءة: فتحة حول العنصر وظلّ على باقي الشاشة */
+#tour-shade { position: fixed; inset: 0; background: rgba(20,22,26,.55); z-index: 9000; }
+#tour-spot { position: fixed; z-index: 9001; border-radius: var(--r-lg); box-shadow: 0 0 0 4px var(--machine), 0 0 0 9999px rgba(20,22,26,.55); pointer-events: none; transition: top .25s, left .25s, width .25s, height .25s; }
+
+/* الفقاعة */
+.tour-pop { position: fixed; z-index: 9002; background: var(--card); color: var(--ink); border-radius: var(--r-lg); box-shadow: 0 12px 32px rgba(0,0,0,.28); border-top: 5px solid transparent; border-image: var(--hazard) 5; padding: 14px 16px 12px; width: 380px; max-width: calc(100vw - 24px); }
+.tour-pop[data-side=below]::before, .tour-pop[data-side=above]::after { content: ''; position: absolute; left: var(--ax, 24px); width: 14px; height: 14px; background: var(--card); transform: translateX(-50%) rotate(45deg); }
+.tour-pop[data-side=below]::before { top: -12px; background: var(--machine); }
+.tour-pop[data-side=above]::after { bottom: -7px; }
+.tour-pop.center { top: 50% !important; left: 50% !important; transform: translate(-50%, -50%); width: 440px; }
+.tour-pop.center::before, .tour-pop.center::after, .tour-pop.sheet::before, .tour-pop.sheet::after { display: none; }
+.tour-pop .tp-hd { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-xs); margin-bottom: 6px; }
+.tour-pop .tp-ic, .tour-pop .tp-ok { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); }
+.tour-pop .tp-ok { background: var(--ok-soft); color: var(--ok); }
+.tour-pop .tp-tour { flex: 1; }
+.tour-pop .tp-x { border: 0; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.tour-pop h3 { margin: 2px 0 6px; font-size: var(--fs-lg); color: var(--brand); }
+.tour-pop p { margin: 0 0 10px; line-height: 1.75; font-size: var(--fs-md); }
+.tour-pop .tp-try { background: var(--machine-soft); border-inline-start: 4px solid var(--machine-dk); border-radius: var(--r-sm); padding: 7px 10px; font-size: var(--fs-sm); margin-bottom: 10px; }
+.tour-pop .tp-try.ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.tour-pop .tp-ft { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tour-pop .tp-n { font: 600 var(--fs-xs) var(--font-num); color: var(--muted); }
+.tour-pop .tp-dots { display: inline-flex; gap: 4px; }
+.tour-pop .tp-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.tour-pop .tp-dots i.past { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+.tour-pop .tp-dots i.on { background: var(--brand); width: 18px; border-radius: 4px; }
+.tour-pop .tp-sp { flex: 1; }
+.tour-pop.done h3 { color: var(--ok); }
+
+/* الهاتف: لوحة تمتد بعرض الشاشة */
+.tour-pop.sheet { left: 8px !important; right: 8px; width: auto !important; transform: none; }
+@media (max-width: 640px) {
+  .tour-pop.center { width: calc(100vw - 24px); }
+  .tour-pop .tp-dots { display: none; }
+}
+
+/* قائمة الجولات */
+.tour-menu { position: fixed; z-index: 8500; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 12px 32px rgba(0,0,0,.22); overflow: hidden; }
+.tour-menu .tm-hd { display: flex; gap: 8px; align-items: center; padding: 11px 14px; background: var(--header); color: var(--header-ink); font-size: var(--fs-sm); }
+.tour-menu .tm-list { max-height: 70vh; overflow: auto; }
+.tour-menu .tm-it { min-height: 0; height: auto; line-height: 1.45; display: flex; width: 100%; align-items: center; gap: 10px; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--line-2); background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.tour-menu .tm-it:hover:not(.dis) { background: var(--row-hover); }
+.tour-menu .tm-it.dis { cursor: default; opacity: .6; }
+.tour-menu .tm-t { flex: 1; display: flex; flex-direction: column; gap: 0; }
+.tour-menu .tm-t b, .tour-menu .tm-t small { display: block; margin: 0; line-height: 1.5; }
+.tour-menu .tm-t small { color: var(--muted); font-size: var(--fs-xs); }
+.tour-menu .tm-st { font-size: var(--fs-xs); border-radius: 10px; padding: 2px 8px; display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
+.tour-menu .tm-st.new { background: var(--machine); color: var(--machine-ink); font-weight: 700; }
+.tour-menu .tm-st.ok { background: var(--ok-soft); color: var(--ok); }
+.tour-menu .tm-st.soon { background: var(--gray-soft); color: var(--muted); }
+.tour-menu .tm-train { display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: var(--surface-2); font-size: var(--fs-sm); cursor: pointer; }
+
+/* الترحيب أول دخول */
+.tour-welcome { position: fixed; inset: 0; z-index: 9100; background: rgba(20,22,26,.55); display: grid; place-items: center; padding: 12px; }
+.tour-welcome .tw-card { background: var(--card); color: var(--ink); border-radius: var(--r-lg); width: 460px; max-width: 100%; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.3); }
+.tour-welcome .tw-hz { height: 8px; background: var(--hazard); }
+.tour-welcome .tw-bd { padding: 22px 22px 16px; text-align: center; }
+.tour-welcome .tw-ic { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); }
+.tour-welcome h2 { margin: 10px 0 6px; font-size: var(--fs-xl); color: var(--brand); }
+.tour-welcome p { margin: 0 0 16px; line-height: 1.8; }
+.tour-welcome .tw-ft { display: flex; gap: 8px; justify-content: center; margin-bottom: 10px; flex-wrap: wrap; }
+
+/* شريط وضع التدريب */
+#training-bar { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 12px; background: var(--machine); color: var(--machine-ink); font-weight: 600; font-size: var(--fs-sm); border-bottom: 4px solid transparent; border-image: var(--hazard) 4; }
+#training-bar span { display: inline-flex; gap: 6px; align-items: center; }
+
+@media print { .tour-btn, .tour-pop, #tour-spot, #tour-shade, .tour-menu, .tour-welcome, #training-bar { display: none !important; } }
