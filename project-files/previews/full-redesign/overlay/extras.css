@@ -1,0 +1,70 @@
+/* ===== أمثلة إضافية (معاينة فقط) ===== */
+/* 0) الإضاءة الناعمة للتبويب النشط وقائمته */
+.tn-grp.active > .tn-btn, a.tn-btn.active { color: var(--p-y400) !important; box-shadow: inset 0 -3px 0 var(--p-y400); background: radial-gradient(120% 90% at 50% 100%, rgba(255,205,17,.22), transparent 70%); text-shadow: 0 0 12px rgba(255,205,17,.45); transition: background .2s, box-shadow .2s; }
+.tn-grp.open > .tn-menu { border-top: 3px solid var(--p-y400); box-shadow: 0 14px 34px rgba(0,0,0,.28), 0 0 0 1px rgba(255,205,17,.45), 0 0 26px rgba(255,205,17,.28); animation: rdIn .18s ease-out; }
+.tn-menu a.active { background: linear-gradient(90deg, transparent, var(--machine-soft)) !important; border-inline-start: 4px solid var(--p-y400) !important; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(255,195,0,.35); }
+[dir=rtl] .tn-menu a.active { background: linear-gradient(270deg, var(--machine-soft), transparent) !important; }
+.tn-menu a.active::after { content: "أنت هنا"; margin-inline-start: auto; font-size: 11.5px; font-weight: 700; color: var(--p-g950); background: var(--p-y400); border-radius: 999px; padding: 1px 8px; }
+@keyframes rdIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tn-grp.open > .tn-menu { animation: none; } }
+
+/* 1) تأكيد الحفظ */
+.rd-saved { position: fixed; inset-inline-end: 24px; top: 120px; z-index: 200; display: flex; gap: 14px; align-items: center; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-inline-start: 6px solid var(--ok); border-radius: 12px; padding: 16px 20px; box-shadow: 0 18px 40px rgba(0,0,0,.22); min-width: 360px; }
+.rd-saved .ck { width: 48px; height: 48px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; flex: none; }
+.rd-saved b { font-size: 17px; display: block; } .rd-saved .no { font-family: var(--font-num); font-size: 18px; color: var(--brand); font-weight: 600; }
+.rd-saved .act { display: flex; gap: 8px; margin-top: 8px; }
+/* 2) هيكل التحميل */
+.rd-sk { background: linear-gradient(90deg, var(--surface-2) 25%, var(--line-2) 50%, var(--surface-2) 75%); background-size: 200% 100%; border-radius: 6px; animation: rdSk 1.2s linear infinite; }
+@keyframes rdSk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.rd-sk-row { display: grid; grid-template-columns: 1fr 2fr 1fr 1fr 1fr 1fr; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--line-2); }
+.rd-sk-row div { height: 14px; }
+/* 3) شاشة فارغة مفيدة */
+.rd-empty { text-align: center; padding: 48px 20px; }
+.rd-empty .ill { width: 96px; height: 96px; margin: 0 auto 14px; border-radius: 24px; background: var(--machine-soft); color: var(--ink); display: grid; place-items: center; border: 2px dashed var(--p-y500); }
+.rd-empty h3 { font-size: 19px; margin-bottom: 6px; } .rd-empty p { color: var(--muted); margin: 0 0 16px; }
+/* 4) Enter */
+.rd-enter-focus { outline: 3px solid var(--p-y400) !important; box-shadow: 0 0 0 6px rgba(255,205,17,.25) !important; }
+.rd-enter-tip { display: inline-flex; align-items: center; gap: 8px; background: var(--p-g850); color: #fff; border-radius: 8px; padding: 8px 12px; font-size: 13.5px; margin: 0 0 10px; }
+.rd-enter-tip kbd { background: var(--p-y400); color: var(--p-g950); border-radius: 4px; padding: 1px 8px; font: 700 13px var(--font-num); }
+.rd-next { outline: 2px dashed var(--p-y500); outline-offset: 2px; }
+/* 5) حواف الصفوف */
+.tbl tr.rd-out td:first-child { box-shadow: inset -5px 0 0 var(--bad); } [dir=ltr] .tbl tr.rd-out td:first-child { box-shadow: inset 5px 0 0 var(--bad); }
+.tbl tr.rd-low td:first-child { box-shadow: inset -5px 0 0 var(--warn); } [dir=ltr] .tbl tr.rd-low td:first-child { box-shadow: inset 5px 0 0 var(--warn); }
+.tbl tr.rd-out td { background: color-mix(in srgb, var(--bad-soft) 55%, transparent); }
+.rd-legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); padding: 8px 16px; }
+.rd-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-inline-end: 6px; vertical-align: -1px; }
+/* 6) Sparkline */
+.rd-spark { display: block; margin-top: 6px; } .rd-spark path.l { fill: none; stroke: var(--ink-2); stroke-width: 1.8; } .rd-spark path.a { fill: color-mix(in srgb, var(--p-y400) 30%, transparent); }
+.rd-trend { font: 600 12px var(--font); } .rd-trend.up { color: var(--bad); } .rd-trend.dn { color: var(--ok); }
+
+/* المعلّقة: زر الرجوع + المسار + حفظ المكان + الفلاتر */
+.rd-crumb { display: flex; align-items: center; gap: 10px; background: var(--card); border-bottom: 1px solid var(--line); padding: 8px 22px; font-size: 14px; flex-wrap: wrap; }
+.rd-crumb .back { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--input-line); background: var(--card); color: var(--ink); font-weight: 700; }
+.rd-crumb nav { display: flex; gap: 6px; align-items: center; color: var(--muted); flex-wrap: wrap; }
+.rd-crumb nav a { color: var(--ink-2); } .rd-crumb nav b { color: var(--ink); } .rd-crumb nav .sep { opacity: .6; }
+.rd-crumb .fchip { margin-inline-start: auto; background: var(--machine-soft); border: 1px solid var(--p-y500); border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.rd-restore { display: flex; align-items: center; gap: 10px; background: var(--info-soft); border: 1px solid color-mix(in srgb, var(--info) 35%, transparent); border-inline-start: 5px solid var(--info); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
+.rd-restore .x { margin-inline-start: auto; }
+.tbl tr.rd-here td { background: var(--row-hover) !important; box-shadow: inset 0 2px 0 var(--p-y400), inset 0 -2px 0 var(--p-y400); }
+
+/* الساعة والتقويم */
+.rd-clock { display: flex; align-items: center; gap: 10px; color: #fff; padding: 4px 12px; border-inline-start: 1px solid rgba(255,253,247,.25); border-inline-end: 1px solid rgba(255,253,247,.25); cursor: pointer; position: relative; height: 44px; }
+.rd-clock .t { font: 600 24px/1 var(--font-num); letter-spacing: -.5px; } .rd-clock .t small { font-size: 13px; opacity: .75; margin-inline-start: 2px; }
+.rd-clock .d { font-size: 12px; line-height: 1.35; color: var(--p-cream); } .rd-clock .d b { color: #fff; font-size: 13px; display: block; }
+.rd-clock .sh { font: 700 11px var(--font); background: var(--p-y400); color: var(--p-g950); border-radius: 4px; padding: 2px 6px; }
+.rd-clock.drift .t { color: var(--p-orange300); }
+.rd-cal { position: absolute; top: 54px; inset-inline-end: -40px; width: 360px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-top: 3px solid var(--p-y400); border-radius: 10px; box-shadow: 0 18px 40px rgba(0,0,0,.28); z-index: 80; padding: 14px; cursor: default; }
+.rd-cal .h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; } .rd-cal .h b { font-size: 16px; } .rd-cal .h span { color: var(--muted); font-size: 12.5px; }
+.rd-cal .g { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.rd-cal .g .wd { font-size: 11.5px; color: var(--muted); font-weight: 700; padding-bottom: 4px; }
+.rd-cal .g .c { height: 40px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 600 14px var(--font-num); position: relative; }
+.rd-cal .g .c i { width: 6px; height: 6px; border-radius: 50%; margin-top: 3px; }
+.rd-cal .c.ok i { background: var(--ok); } .rd-cal .c.miss i { background: var(--bad); } .rd-cal .c.pm i { background: var(--p-y500); box-shadow: 0 0 0 1px var(--p-g850); }
+.rd-cal .c.today { background: var(--p-y400); color: var(--p-g950); } .rd-cal .c.fri { color: var(--muted); }
+.rd-cal .lg { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 10px; border-top: 1px solid var(--line-2); padding-top: 8px; }
+.rd-cal .lg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 4px; }
+.rd-cal .note { margin-top: 10px; background: var(--warn-soft); border-inline-start: 4px solid var(--warn); padding: 8px 10px; border-radius: 6px; font-size: 13px; }
+.rd-cal .note.ok { background: var(--ok-soft); border-color: var(--ok); }
+.rd-cal .up { margin-top: 10px; font-size: 13px; } .rd-cal .up div { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed var(--line-2); }
+
+@media (max-width: 640px) { .rd-clock { display: none; } }

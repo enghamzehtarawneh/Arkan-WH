@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'">
+<title>معاينة: الأصناف والمخزون — مستودع أركان</title>
+<link rel="icon" href="img/logo.png">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/preview.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/></symbol>
+  <symbol id="i-tire" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v3h16v-3"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M12 15V3m0 0 4 4m-4-4L8 7"/><path d="M4 17v3h16v-3"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 10h5l3 3v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2"/></symbol>
+  <symbol id="i-bad" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11A6.5 6.5 0 0 1 18.5 10c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 24 24"><path d="M8 10l4-4 4 4M8 14l4 4 4-4"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+</svg>
+
+<a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+
+<header class="app-header">
+  <button class="icon-btn only-mobile" id="menu-btn" type="button" aria-label="فتح القائمة" aria-controls="side" aria-expanded="false"><svg class="ic"><use href="#i-menu"/></svg></button>
+  <a class="brand" href="#main">
+    <span class="logo-plate"><img src="img/logo.png" alt="شعار أركان" width="34" height="36"></span>
+    <span class="brand-txt"><b>نظام إدارة المستودع</b><small>شركة أركان — مشروع الحسا</small></span>
+  </a>
+  <div class="gsearch only-desktop">
+    <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+    <input type="search" aria-label="بحث سريع في النظام" placeholder="بحث سريع: رقم قطعة، صنف، آلية، سند…">
+  </div>
+  <div class="hdr-tools">
+    <button class="icon-btn" id="theme-btn" type="button" aria-pressed="false" aria-label="الوضع الداكن"><svg class="ic"><use href="#i-moon"/></svg></button>
+    <span class="user-chip"><span class="avatar" aria-hidden="true">ح</span><span class="only-desktop">م. حمزة الطراونة</span></span>
+  </div>
+</header>
+
+<div class="shell">
+  <aside class="side" id="side" aria-label="القائمة الرئيسية">
+    <nav>
+      <div class="sec">الرئيسية</div>
+      <a href="#"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>لوحة التحكم</a>
+      <div class="sec">المستودع</div>
+      <a href="#" class="on" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg>الأصناف والمخزون</a>
+      <a href="#"><svg class="ic" aria-hidden="true"><use href="#i-tire"/></svg>الإطارات</a>
+      <a href="#"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg>أدوات القطع الأرضية (GET)</a>
+      <a href="#"><svg class="ic" aria-hidden="true"><use href="#i-clip"/></svg>الجرد الفعلي</a>
+      <div class="sec">الحركة</div>
+      <a href="#"><svg class="ic" aria-hidden="true"><use href="#i-in"/></svg>استلام (سند إدخال)</a>
+      <a href="#"><svg class="ic" aria-hidden="true"><use href="#i-out"/></svg>صرف (آلية / نقطة زيوت)</a>
+      <div class="sec">المشتريات والآليات</div>
+      <a href="#"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg>طلبات الشراء</a>
+      <a href="#"><svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg>الآليات والسيارات</a>
+    </nav>
+    <div class="side-foot">نسخة 1.0.0 — معاينة تصميم</div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <main id="main" tabindex="-1">
+    <div class="page-head">
+      <div>
+        <h1>الأصناف والمخزون</h1>
+        <p class="sub">الأرصدة الحالية لكل المواد مع البدائل والمواقع</p>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" id="btn-x"><svg class="ic" aria-hidden="true"><use href="#i-dl"/></svg>تصدير Excel</button>
+        <button class="btn" type="button" id="btn-p"><svg class="ic" aria-hidden="true"><use href="#i-print"/></svg>طباعة</button>
+        <button class="btn primary" type="button" id="btn-add"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>إضافة صنف</button>
+      </div>
+    </div>
+
+    <div class="alert-crit" id="crit" role="alert" hidden></div>
+
+    <section class="kpis" aria-label="ملخص المخزون" id="kpis"></section>
+
+    <section class="card filters" aria-label="البحث والفلترة">
+      <div class="fld grow">
+        <label for="f-q">بحث</label>
+        <div class="input-ic"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+          <input type="search" id="f-q" placeholder="رقم القطعة أو البديل أو الاسم أو الموديل أو الموقع" autocomplete="off"></div>
+      </div>
+      <div class="fld">
+        <label for="f-cat">الفئة</label>
+        <select id="f-cat"></select>
+      </div>
+      <fieldset class="fld">
+        <legend>الحالة</legend>
+        <div class="seg" id="f-st" role="radiogroup" aria-label="فلترة حسب الحالة"></div>
+      </fieldset>
+      <div class="fld check-fld">
+        <label class="check"><input type="checkbox" id="f-stk"> بالرصيد فقط</label>
+      </div>
+    </section>
+
+    <section class="card list" aria-labelledby="list-h">
+      <div class="list-hd">
+        <h2 id="list-h">قائمة الأصناف</h2>
+        <p class="count" id="count" role="status" aria-live="polite"></p>
+      </div>
+      <div class="tbl-wrap only-desktop-tbl">
+        <table class="tbl" id="tbl">
+          <caption class="sr-only">أرصدة الأصناف. اضغط على الصف لعرض التفاصيل.</caption>
+          <thead><tr id="thead"></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <ul class="cards only-mobile-cards" id="cards"></ul>
+      <div class="empty" id="empty" hidden>لا توجد أصناف مطابقة. جرّب كلمة بحث أخرى أو امسح الفلاتر.
+        <button class="btn sm" type="button" id="clear-f">مسح الفلاتر</button></div>
+    </section>
+  </main>
+</div>
+
+<!-- لوحة تفاصيل الصنف -->
+<div class="drawer" id="detail" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
+  <div class="drawer-hd">
+    <h2 id="d-title"></h2>
+    <button class="icon-btn" type="button" data-close aria-label="إغلاق"><svg class="ic"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="drawer-bd" id="d-body"></div>
+</div>
+
+<!-- نموذج إضافة صنف -->
+<div class="drawer wide" id="form-dlg" role="dialog" aria-modal="true" aria-labelledby="fm-title" hidden>
+  <div class="drawer-hd">
+    <h2 id="fm-title">إضافة صنف</h2>
+    <button class="icon-btn" type="button" data-close aria-label="إغلاق"><svg class="ic"><use href="#i-x"/></svg></button>
+  </div>
+  <form class="drawer-bd form" id="fm" novalidate>
+    <div class="err-sum" id="err-sum" tabindex="-1" hidden></div>
+    <div class="grid2">
+      <div class="fld"><label for="fm-pn">رقم القطعة <span class="req" aria-hidden="true">*</span></label>
+        <input id="fm-pn" name="part_no" dir="ltr" required aria-describedby="fm-pn-e" placeholder="1R-0750"><p class="fe" id="fm-pn-e"></p></div>
+      <div class="fld"><label for="fm-name">اسم الصنف (عربي) <span class="req" aria-hidden="true">*</span></label>
+        <input id="fm-name" name="name" required aria-describedby="fm-name-e"><p class="fe" id="fm-name-e"></p></div>
+      <div class="fld"><label for="fm-cat">الفئة / القسم</label><select id="fm-cat" name="category_id"></select></div>
+      <div class="fld"><label for="fm-brand">الماركة</label><input id="fm-brand" name="brand" dir="ltr" list="brands"><datalist id="brands"><option value="Caterpillar"><option value="Fleetguard"><option value="Donaldson"><option value="Baldwin"></datalist></div>
+      <div class="fld"><label for="fm-oem">الرقم الأصلي (إن كان الصنف بديلاً)</label><input id="fm-oem" name="oem_ref" dir="ltr" aria-describedby="fm-oem-h"><p class="hint" id="fm-oem-h">مثال: صنف Fleetguard بديل للرقم 1R-0750 ← اكتب 1R-0750</p></div>
+      <div class="fld"><label for="fm-unit">الوحدة</label><select id="fm-unit" name="unit"><option>حبة</option><option>طقم</option><option>لتر</option><option>كغم</option><option>متر</option><option>برميل</option><option>علبة</option></select></div>
+      <div class="fld"><label for="fm-loc">الموقع (المنطقة-الرف-العلبة)</label>
+        <input id="fm-loc" name="location" dir="ltr" placeholder="A-1-1" aria-describedby="fm-loc-h fm-loc-e"><p class="hint" id="fm-loc-h">حرف المنطقة ثم رقم الرف ثم العلبة، مثل A-1-1 أو A-01-01</p><p class="fe" id="fm-loc-e"></p></div>
+      <div class="fld"><label for="fm-models">الآليات / الموديلات المتوافقة</label><input id="fm-models" name="models" dir="ltr" placeholder="777D, D9R, 992G"></div>
+      <div class="fld"><label for="fm-min">حد إعادة الطلب</label><input id="fm-min" name="min_qty" type="number" inputmode="decimal" min="0" step="any" value="0" aria-describedby="fm-min-e"><p class="fe" id="fm-min-e"></p></div>
+      <div class="fld"><label for="fm-max">الحد الأعلى</label><input id="fm-max" name="max_qty" type="number" inputmode="decimal" min="0" step="any" value="0" aria-describedby="fm-max-e"><p class="fe" id="fm-max-e"></p></div>
+    </div>
+    <div class="form-foot">
+      <button class="btn" type="button" data-close>إلغاء</button>
+      <button class="btn primary" type="submit" id="fm-save">حفظ الصنف</button>
+    </div>
+    <p class="hint center">معاينة فقط: الحفظ لا يكتب في قاعدة البيانات.</p>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="js/data.js"></script>
+<script src="js/preview.js"></script>
+</body>
+</html>

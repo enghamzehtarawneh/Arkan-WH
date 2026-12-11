@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مراجعة البنية والاختبارات — نظام مستودع الحسا — 2026-12-10</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({ startOnLoad: true, theme: "neutral" });
+</script>
+<style>
+body{font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif}
+.mono{font-family:ui-monospace,Consolas,monospace;direction:ltr;unicode-bidi:embed}
+.deep{background:linear-gradient(135deg,#1f2329,#3a3f47);color:#fff}
+.seam{border:2px dashed #94a3b8}
+.leak{color:#dc2626;font-weight:700}
+</style>
+</head>
+<body class="bg-stone-50 text-slate-900">
+<main class="max-w-5xl mx-auto px-6 py-10 space-y-10">
+
+<header class="space-y-3">
+  <h1 class="text-3xl font-bold">مراجعة البنية والاختبارات</h1>
+  <p class="text-slate-600">نظام مستودع الحسا — بناء <span class="mono">1.0.0-20261210</span> — 2026-12-10 — تقرير فقط، لم يُعدَّل أي كود.</p>
+  <div class="flex flex-wrap gap-3 text-sm">
+    <span class="px-2 py-1 bg-white border rounded">صندوق = module</span>
+    <span class="px-2 py-1 seam rounded">خط متقطع = seam</span>
+    <span class="px-2 py-1 bg-white border rounded leak">أحمر = تسرّب/خطأ</span>
+    <span class="px-2 py-1 deep rounded">داكن = deep module</span>
+  </div>
+  <div class="bg-emerald-50 border border-emerald-200 rounded p-3 text-sm">
+    <b>خط الأساس قبل أي تعديل:</b> test_api و test_replica و test_updater = ALL PASSED، uitest عربي/إنجليزي = OK 117 FAIL 0، mcheck = OK.
+  </div>
+</header>
+
+<!-- ============ BUGS ============ -->
+<section class="space-y-6">
+<h2 class="text-2xl font-bold">أولاً: أخطاء حقيقية مؤكَّدة (بسكربتات تحقق)</h2>
+
+<article class="bg-white border-r-4 border-red-600 rounded-lg shadow-sm p-6 space-y-3">
+  <div class="flex gap-2 items-center"><span class="px-2 py-0.5 rounded bg-red-600 text-white text-xs">حرج — محاسبي</span><h3 class="text-xl font-bold">1. FIFO: إلغاء سند وارد بعد صرف جزء من دفعته يُفقد قيمة</h3></div>
+  <p class="mono text-sm text-slate-600">app/core.py: fifo_replay (السطر ~1199: c = orig['cost'])</p>
+  <div class="grid md:grid-cols-2 gap-4 text-sm">
+    <div class="bg-slate-50 rounded p-3">
+      <b>مثال مُعاد إنتاجه:</b>
+      <ol class="list-decimal mr-5 mt-1 space-y-0.5">
+        <li>إدخال 10 × 5 د.أ (فاتورة خاطئة)</li>
+        <li>إدخال 10 × 8 د.أ</li>
+        <li>صرف 10 على آلية ← يؤخذ من الدفعة الأولى = <b>50</b></li>
+        <li>إلغاء الإدخال الأول</li>
+      </ol>
+      <p class="mt-2">النتيجة: الآلية محمَّلة <b class="leak">50</b> مع أن البضاعة الفعلية كلفتها <b>80</b>. قيد الإلغاء سُجّل بسعر 5 بينما سحب فعلياً من دفعة الـ 8. <b class="leak">30 د.أ تختفي</b> من الدفاتر.</p>
+    </div>
+    <div class="bg-slate-50 rounded p-3">
+      <b>الحجم:</b> اختبار عشوائي (300 تسلسل لكل حالة، معادلة: قيمة الوارد − قيمة الصادر = قيمة الرصيد):
+      <ul class="list-disc mr-5 mt-1">
+        <li>إدخال/صرف/إرجاع/تسوية بلا إلغاء: <b>0 خطأ</b></li>
+        <li>إلغاء صرف: <b>0 خطأ</b></li>
+        <li>إلغاء إدخال: <b class="leak">يفشل</b></li>
+        <li>إلغاء إرجاع: <b class="leak">يفشل</b></li>
+        <li>إلغاء تسوية موجبة: <b class="leak">يفشل</b></li>
+      </ul>
+      <p class="mt-1">الاختبارات الحالية لا تغطي «إلغاء وارد استُهلكت دفعته».</p>
+    </div>
+  </div>
+  <div class="bg-amber-50 border border-amber-200 rounded p-3 text-sm"><b>يحتاج قرارك:</b> ما معنى الإلغاء محاسبياً؟ (الخيارات في رسالة المحادثة)</div>
+</article>
+
+<article class="bg-white border-r-4 border-red-500 rounded-lg shadow-sm p-6 space-y-3">
+  <div class="flex gap-2 items-center"><span class="px-2 py-0.5 rounded bg-red-500 text-white text-xs">مرتفع — صلاحيات</span><h3 class="text-xl font-bold">2. التكاليف تظهر لمن لا يملك «عرض التكاليف»</h3></div>
+  <p class="mono text-sm text-slate-600">app/core.py: MONEY_KEYS / strip_money — app/web.py:303</p>
+  <p class="text-sm">أنشأت مستخدماً بكل الصلاحيات ما عدا <span class="mono">costs_view</span> وطفت على مسارات GET: الحقلان <span class="mono leak">cost</span> و<span class="mono leak">repair_cost</span> يصلان بقيم حقيقية في <b>13 مساراً</b>:</p>
+  <p class="mono text-xs bg-slate-50 rounded p-2">/api/units · /api/repairs · /api/repaired · /api/tires/life · /api/get/active · /api/get/analysis · /api/get/history · /api/pm/report · /api/wc/repairs · /api/machines/:id</p>
+  <p class="text-sm">السبب بنيوي: الإخفاء قائمة <b>منع</b> بأسماء الحقول؛ كل وحدة جديدة (القطع المسلسلة، GET، الإطارات) أضافت اسماً لم يُضَف للقائمة.</p>
+</article>
+
+<article class="bg-white border-r-4 border-amber-500 rounded-lg shadow-sm p-6 space-y-3">
+  <div class="flex gap-2 items-center"><span class="px-2 py-0.5 rounded bg-amber-500 text-white text-xs">متوسط — تناقض أرقام</span><h3 class="text-xl font-bold">3. «الإجمالي منذ البداية» في بطاقة الآلية ≠ تقرير كلفة الآليات</h3></div>
+  <p class="mono text-sm text-slate-600">core.machine_net_cost ↔ reports.machines_cost / machine_cost</p>
+  <p class="text-sm">البطاقة تحسب القطع فقط (صرف − إرجاع)، والتقرير يضيف الزيوت والإصلاحات وإنجازات العمل. على البيانات التجريبية: الآلية <span class="mono">777C-04</span> بطاقتها <b>14,938</b> وتقريرها <b>15,123</b>. بعد تشغيل الزيوت سيكبر الفرق لكل آلية، وسيسأل المدير: أي الرقمين صحيح؟</p>
+</article>
+</section>
+
+<!-- ============ CANDIDATES ============ -->
+<section class="space-y-8">
+<h2 class="text-2xl font-bold">ثانياً: فرص التعميق (Deepening)</h2>
+
+<!-- C1 -->
+<article class="bg-white rounded-lg shadow-sm p-6 space-y-4">
+  <div class="flex flex-wrap gap-2 items-center"><h3 class="text-xl font-bold">أ. وحدة «حركة المخزون» واحدة: الترحيل والإلغاء ونواة FIFO نقية</h3>
+  <span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-200 text-xs">in-process</span></div>
+  <p class="mono text-sm text-slate-600">core.create_voucher (265 سطراً) · core.cancel_voucher · core.post_move · core.fifo_replay · core.voucher_draws · core.recost_item</p>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="border rounded p-3"><div class="text-xs text-slate-500 mb-2">قبل</div>
+      <pre class="mermaid">
+flowchart TB
+  CV[create_voucher<br/>جدول إشارات لكل نوع] --> PM[post_move]
+  CX[cancel_voucher<br/>جدول إشارات معكوس مكرر] --> PM
+  PM --> FR[fifo_replay<br/>قراءة + خوارزمية + كتابة]
+  VD[voucher_draws] --> FR
+  RC[recost_item] --> FR
+  style CX stroke:#dc2626
+  style FR stroke:#dc2626
+      </pre></div>
+    <div class="border rounded p-3"><div class="text-xs text-slate-500 mb-2">بعد</div>
+      <div class="space-y-2 text-sm">
+        <div class="bg-slate-100 rounded p-2">create_voucher / cancel_voucher (تحقق وترويسة فقط)</div>
+        <div class="seam rounded p-1 text-center text-xs text-slate-500">seam: post(lines) · reverse(voucher)</div>
+        <div class="deep rounded p-3">حركة المخزون<br/><span class="text-xs opacity-80">الإلغاء = عكس قيود السند نفسها من الدفتر</span></div>
+        <div class="deep rounded p-3 mr-6">نواة FIFO نقية: replay(rows) ← lots, draws, costs<br/><span class="text-xs opacity-80">بلا قاعدة بيانات — تُختبر بآلاف الحالات</span></div>
+      </div></div>
+  </div>
+  <p class="text-sm"><b>المشكلة:</b> منطق اتجاه الحركة وكلفتها مكتوب مرتين (ترحيل وإلغاء) ومتشابك مع SQL، فخطأ رقم 1 عاش دون أن يُكتشف.</p>
+  <p class="text-sm"><b>الحل:</b> الإلغاء يعكس قيود الدفتر المسجّلة للسند بدل إعادة اشتقاقها من النوع، وFIFO تصبح دالة نقية يغلّفها adapter للقراءة والكتابة.</p>
+  <ul class="text-sm list-disc mr-5"><li>إصلاح الخطأ 1 في مكان واحد</li><li>اختبار ثابت «حفظ القيمة» على كل تسلسل</li><li>حذف جدول الإشارات المكرر</li><li>أساس جاهز لاستيراد الحركات القديمة</li></ul>
+</article>
+
+<!-- C2 -->
+<article class="bg-white rounded-lg shadow-sm p-6 space-y-4">
+  <div class="flex flex-wrap gap-2 items-center"><h3 class="text-xl font-bold">ب. سياسة إخفاء المال: من قائمة منع إلى قاعدة + حارس اختبار</h3>
+  <span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-200 text-xs">in-process</span></div>
+  <p class="mono text-sm text-slate-600">core.MONEY_KEYS · core.strip_money · web.Handler._api</p>
+  <div class="grid md:grid-cols-2 gap-4 text-sm">
+    <div class="border rounded p-3"><div class="text-xs text-slate-500 mb-2">قبل</div>
+      <div class="flex flex-wrap gap-1"><span class="px-2 py-1 bg-slate-100 rounded">avg_cost ✓</span><span class="px-2 py-1 bg-slate-100 rounded">total ✓</span><span class="px-2 py-1 bg-slate-100 rounded">oil_cost ✓</span><span class="px-2 py-1 bg-red-100 rounded leak">cost ✗</span><span class="px-2 py-1 bg-red-100 rounded leak">repair_cost ✗</span><span class="px-2 py-1 bg-red-100 rounded leak">hardware_cost ✗</span><span class="px-2 py-1 bg-red-100 rounded leak">used_value ✗</span></div>
+      <p class="mt-2 text-xs">كل حقل جديد يجب أن يتذكّره المبرمج يدوياً.</p></div>
+    <div class="border rounded p-3"><div class="text-xs text-slate-500 mb-2">بعد</div>
+      <div class="deep rounded p-3">قاعدة: كل حقل اسمه يحوي cost / value / price / amount / total … مالي<br/><span class="text-xs opacity-80">+ قائمة استثناء صغيرة غير مالية: total_hours, total_barrels …</span></div>
+      <div class="mt-2 bg-emerald-50 rounded p-2 text-xs">+ اختبار يمرّ على <b>كل</b> مسارات GET كمستخدم بلا costs_view ويفشل إذا ظهر رقم مالي</div></div>
+  </div>
+  <ul class="text-sm list-disc mr-5"><li>يغلق الخطأ 2 ويمنع عودته</li><li>الوحدات القادمة محمية تلقائياً</li><li>نفس القاعدة لعيد وتصدير Excel</li></ul>
+</article>
+
+<!-- C3 -->
+<article class="bg-white rounded-lg shadow-sm p-6 space-y-4">
+  <div class="flex flex-wrap gap-2 items-center"><h3 class="text-xl font-bold">ج. وحدة «كلفة الآلية» بتعريف واحد</h3>
+  <span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-200 text-xs">in-process</span></div>
+  <p class="mono text-sm text-slate-600">core.machine_net_cost · core.get_machine_detail · reports.machine_cost · reports.machines_cost · reports.cost_center · reports.site_cost · backup.excel_snapshot · agent</p>
+  <div class="grid md:grid-cols-2 gap-4 text-sm">
+    <div class="border rounded p-3"><div class="text-xs text-slate-500 mb-2">قبل</div>
+      <p>استعلامات <span class="mono">type IN ('OUT','RET')</span> مكررة: 23 في reports و31 في core، واستثناء نقاط الزيوت في 4 ملفات. كل شاشة تجمع البنود بطريقتها.</p></div>
+    <div class="border rounded p-3"><div class="text-xs text-slate-500 mb-2">بعد</div>
+      <div class="deep rounded p-3">machine_costs(conn, ids, from, to) ←<br/>قطع · زيوت · خدمات خارجية · قطع مصلّحة · الإجمالي</div>
+      <p class="mt-2 text-xs">البطاقة والتقارير والنسخة Excel وعيد تقرأ من نفس الدالة.</p></div>
+  </div>
+  <ul class="text-sm list-disc mr-5"><li>يغلق الخطأ 3</li><li>بند كلفة جديد = تعديل مكان واحد</li><li>اختبار: البطاقة = التقرير لكل آلية</li></ul>
+</article>
+
+<!-- C4 -->
+<article class="bg-white rounded-lg shadow-sm p-6 space-y-4">
+  <div class="flex flex-wrap gap-2 items-center"><h3 class="text-xl font-bold">د. إعادة تنظيم الاختبارات (stdlib فقط)</h3>
+  <span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-xs">Strong</span><span class="px-2 py-0.5 rounded bg-slate-200 text-xs">local-substitutable</span></div>
+  <p class="mono text-sm text-slate-600">tests/test_api.py (1017 سطراً، سكربت خطي واحد)</p>
+  <div class="grid md:grid-cols-2 gap-4 text-sm">
+    <div class="border rounded p-3"><div class="text-xs text-slate-500 mb-2">قبل</div>
+      <ul class="list-disc mr-5"><li>حالة مشتركة: فشل خطوة يُسقط ما بعدها</li><li>لا يمكن تشغيل جزء واحد (FIFO مثلاً)</li><li>مسار ثابت <span class="mono">/home/claude</span> ومنفذ ثابت 8765</li><li>كل اختبار يمر عبر HTTP حتى للمنطق المحاسبي</li></ul></div>
+    <div class="border rounded p-3"><div class="text-xs text-slate-500 mb-2">بعد</div>
+      <div class="space-y-1">
+        <div class="deep rounded p-2">tests/harness.py: خادم بمنفذ حر وقاعدة مؤقتة + call/check</div>
+        <div class="bg-slate-100 rounded p-2">test_api.py يبقى كما هو (لا نكسر ما يعمل) ويستخدم harness</div>
+        <div class="bg-emerald-50 rounded p-2">test_domain.py جديد: FIFO وحفظ القيمة (عشوائي ثابت البذرة)، كلفة الآلية، إخفاء المال — بلا HTTP، ثوانٍ</div>
+      </div></div>
+  </div>
+  <p class="text-xs text-slate-500">ملاحظة: بلا pytest التزاماً بقاعدة «بلا مكتبات خارجية»؛ unittest من stdlib.</p>
+</article>
+
+<!-- C5 -->
+<article class="bg-white rounded-lg shadow-sm p-6 space-y-3">
+  <div class="flex flex-wrap gap-2 items-center"><h3 class="text-xl font-bold">هـ. قواعد أنواع السندات في جدول واحد</h3>
+  <span class="px-2 py-0.5 rounded bg-amber-500 text-white text-xs">Worth exploring</span></div>
+  <p class="text-sm">create_voucher يفرّع على 8 أنواع في 265 سطراً (جهة الصرف، المستلم، العهدة، الجهة الخارجية، الحجز). يُفضَّل بعد (أ)؛ وحده يحسّن القراءة أكثر مما يقلل الأخطاء. كود الحجز لطلبات الشراء ميت فعلياً (<span class="mono">item_reservations</span> تعيد [] حسب القرار).</p>
+</article>
+
+<!-- C6 -->
+<article class="bg-white rounded-lg shadow-sm p-6 space-y-3">
+  <div class="flex flex-wrap gap-2 items-center"><h3 class="text-xl font-bold">و. مسارات web.py الرقيقة (226 مساراً)</h3>
+  <span class="px-2 py-0.5 rounded bg-slate-400 text-white text-xs">Speculative</span></div>
+  <p class="text-sm">أغلب المسارات غلاف من 3 أسطر حول core، والصلاحية تُفحص مرتين (المزخرف + core.need). اختبار الحذف: إزالتها تنقل التعقيد ولا تركّزه. لا أنصح بلمسها في مرحلة التأسيس.</p>
+</article>
+</section>
+
+<section id="top-recommendation" class="deep rounded-lg p-6 space-y-3">
+  <h2 class="text-2xl font-bold">التوصية الأولى</h2>
+  <p>ابدأ بـ <b>(أ) حركة المخزون + نواة FIFO</b> مع اختبار «حفظ القيمة»: هي قلب الأرصدة والتكاليف (معيار النجاح الأول للمشروع)، وفيها الخطأ الأخطر، ويجب إغلاقها <b>قبل التدريب</b> وقبل استيراد الحركات القديمة. (ب) و(ج) صغيرتان وتُنجزان معها في نفس البناء.</p>
+  <p class="text-sm opacity-80">الترتيب المقترح: د (harness) ← أ ← ب ← ج. البناء القادم: <span class="mono">1.0.0-20261210.2</span> (أو تاريخ يوم التنفيذ)، غير موقّع ما لم يُرفع المفتاح.</p>
+</section>
+
+</main>
+</body>
+</html>

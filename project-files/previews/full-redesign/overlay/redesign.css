@@ -1,0 +1,261 @@
+/* ==========================================================================
+   Arkan WMS — مقترح إعادة التصميم (معاينة فقط، لا يُطبَّق على النظام)
+   يوضع فوق app.css: نفس الهيكل (القائمة العلوية باقية)، هوية أركان + نظام Tokens
+   ========================================================================== */
+@font-face { font-family: "Plex Arabic"; font-weight: 400; font-display: swap; src: url(/rd-fonts/PlexArabic-400-ar.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "Plex Arabic"; font-weight: 600; font-display: swap; src: url(/rd-fonts/PlexArabic-600-ar.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "Plex Arabic"; font-weight: 700; font-display: swap; src: url(/rd-fonts/PlexArabic-700-ar.woff2) format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "Plex Arabic"; font-weight: 400; font-display: swap; src: url(/rd-fonts/PlexArabic-400-lat.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: "Plex Arabic"; font-weight: 600; font-display: swap; src: url(/rd-fonts/PlexArabic-600-lat.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: "Plex Arabic"; font-weight: 700; font-display: swap; src: url(/rd-fonts/PlexArabic-700-lat.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: "Plex Mono"; font-weight: 500; font-display: swap; src: url(/rd-fonts/IBMPlexMono-500.woff2) format("woff2"); }
+@font-face { font-family: "Plex Mono"; font-weight: 600; font-display: swap; src: url(/rd-fonts/IBMPlexMono-600.woff2) format("woff2"); }
+
+/* ---------- 1) Primitive ---------- */
+:root {
+  --p-maroon: #894945; --p-maroon-deep: #5C2F2C; --p-maroon-light: #E3AFA9; --p-cream: #F0E9C3;
+  --p-y400: #FFCD11; --p-y500: #FFC300; --p-y100: #FFF4C2;
+  --p-g950: #111214; --p-g900: #1B1D20; --p-g850: #22252A; --p-g800: #2B2F35; --p-g700: #3A3F46; --p-g500: #5B6068; --p-g300: #A8ACB2;
+  --p-s50: #FFFDF7; --p-s100: #F4F0E5; --p-s150: #EFEADC; --p-s200: #EAE3D1; --p-s300: #D6CCB5; --p-st500: #857C69; --p-st600: #5F5849; --p-st200: #D9D3C5;
+  --p-green700: #17663A; --p-green100: #E1EFE4; --p-green300: #7DD3A0; --p-green950: #14301F;
+  --p-orange700: #A13C06; --p-orange100: #FBE8D9; --p-orange300: #FDA769; --p-orange950: #3A2212;
+  --p-red700: #B0241C; --p-red100: #FAE2DF; --p-red300: #F79A92; --p-red950: #3E1715;
+  --p-blue700: #1D5BB8; --p-blue100: #E4ECF8; --p-blue300: #93B8F0; --p-blue950: #15233A;
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14.5px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 26px;
+  --r-sm: 4px; --r-md: 6px; --r-lg: 10px;
+}
+/* ---------- 2) Semantic: فاتح (رمل الفوسفات) — نربطها بأسماء app.css الحالية ---------- */
+:root {
+  --bg: var(--p-s100); --card: var(--p-s50); --surface-2: var(--p-s150); --line: var(--p-s300); --line-2: var(--p-s200);
+  --ink: var(--p-g850); --ink-2: var(--p-g700); --muted: var(--p-st600);
+  --brand: var(--p-maroon); --brand-soft: #F6ECE9;
+  --ok: var(--p-green700); --ok-soft: var(--p-green100); --warn: var(--p-orange700); --warn-soft: var(--p-orange100);
+  --bad: var(--p-red700); --bad-soft: var(--p-red100); --info: var(--p-blue700); --info-soft: var(--p-blue100); --gray-soft: var(--p-s200);
+  --machine: var(--p-y400); --machine-dk: var(--p-y500); --machine-ink: var(--p-g950); --machine-soft: var(--p-y100); --machine-mid: #FFE58A;
+  --graphite: var(--p-g850); --steel: var(--p-g800); --steel-2: var(--p-g700);
+  --header: var(--p-maroon); --header-ink: var(--p-s50);
+  --input-bg: #FFFFFF; --input-line: #BDB29A; --th-bg: var(--p-s150); --row-hover: #FFF8DC;
+  --font: "Plex Arabic", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  --font-num: "Plex Mono", "IBM Plex Mono", Consolas, monospace;
+  --radius: var(--r-md); --shadow: 0 1px 0 rgba(34,37,42,.04);
+  --hazard: repeating-linear-gradient(-45deg, var(--p-y400) 0 8px, var(--p-g950) 8px 16px);
+  --btn-h: 38px; --in-h: 40px;
+  color-scheme: light;
+}
+/* ---------- 2b) Semantic: داكن (للمناوبة الليلية) ---------- */
+[data-theme="dark"] {
+  --bg: var(--p-g950); --card: var(--p-g900); --surface-2: var(--p-g800); --line: var(--p-g700); --line-2: #2F3339;
+  --ink: var(--p-s100); --ink-2: var(--p-st200); --muted: var(--p-g300);
+  --brand: var(--p-maroon-light); --brand-soft: #3A2423;
+  --ok: var(--p-green300); --ok-soft: var(--p-green950); --warn: var(--p-orange300); --warn-soft: var(--p-orange950);
+  --bad: var(--p-red300); --bad-soft: var(--p-red950); --info: var(--p-blue300); --info-soft: var(--p-blue950); --gray-soft: var(--p-g800);
+  --machine-soft: #3A3210; --machine-mid: #5A4B0E;
+  --header: var(--p-maroon-deep);
+  --input-bg: var(--p-g950); --input-line: var(--p-g500); --th-bg: var(--p-g800); --row-hover: #2A2716;
+  --shadow: none;
+  color-scheme: dark;
+}
+@media (pointer: coarse), (max-width: 960px) { :root { --btn-h: 44px; --in-h: 44px; } }
+
+/* ---------- 3) الأساس ---------- */
+body { font-family: var(--font); background: var(--bg); color: var(--ink); font-size: 15px; }
+.num, td.num, .kpi .v, .pn, .tbl .pn, .ltr { font-family: var(--font-num); }
+.kpi .v { font-family: var(--font-num); letter-spacing: -.5px; }
+a { color: var(--brand); }
+:focus-visible { outline: 3px solid var(--p-y400) !important; outline-offset: 2px; box-shadow: 0 0 0 5px var(--p-g950) !important; }
+
+/* ---------- الرأس: شريط أركان العنابي + قائمة جرافيت ---------- */
+#top { background: var(--header); border-bottom: 0; }
+.top-brand img { background: var(--p-cream); border-radius: 8px; }
+.top-brand small { color: var(--p-cream); }
+#top .gsearch input { background: rgba(255,253,247,.12); border: 1px solid rgba(255,253,247,.28); color: #fff; border-radius: var(--r-md); padding-inline: 40px 12px !important; height: 40px; }
+#top .gsearch input::placeholder { color: rgba(255,253,247,.78); }
+#top .gsearch .ic, #gs-ic { color: rgba(255,253,247,.85) !important; }
+#gs-ic { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); display: flex; pointer-events: none; }
+#gs-ic .ic { position: static !important; }
+#top .gsearch input:focus { background: #fff; color: var(--p-g850); }
+#topnav { background: var(--p-g850); }
+.tn-grp.active > .tn-btn, a.tn-btn.active { color: var(--p-y400); box-shadow: inset 0 -3px 0 var(--p-y400); background: transparent; }
+.tn-menu { background: var(--card); border-color: var(--line); }
+.tn-menu a { color: var(--ink); min-height: 40px; }
+.tn-menu a:hover { background: var(--machine-soft); }
+#topbar::after { height: 5px; }
+.rd-theme { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,253,247,.3); background: transparent; color: #fff; display: inline-grid; place-items: center; cursor: pointer; }
+
+/* تنبيهات النظام: سطر واحد قابل للفتح بدل صندوق طويل */
+#sys-warn { padding: 0; background: var(--warn-soft); color: var(--ink); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
+#sys-warn details { padding: 8px 22px; }
+#sys-warn summary { cursor: pointer; font-weight: 600; color: var(--warn); list-style: none; display: flex; align-items: center; gap: 8px; min-height: 28px; }
+#sys-warn summary::-webkit-details-marker { display: none; }
+#sys-warn summary .go { margin-inline-start: auto; font-weight: 600; color: var(--ink); text-decoration: underline; }
+#sys-warn details > div { padding: 6px 0 2px; color: var(--ink-2); }
+
+/* ---------- رأس الصفحة ---------- */
+main#main { padding-bottom: 96px; }
+.page-head h1 { font-size: var(--fs-2xl); font-weight: 700; letter-spacing: -.2px; }
+.page-head .sub { color: var(--muted); font-size: var(--fs-sm); }
+
+/* ---------- الأزرار ---------- */
+.btn { min-height: var(--btn-h); padding: 0 14px; border-radius: var(--r-md); background: var(--card); color: var(--ink); border: 1px solid var(--input-line); font-weight: 600; font-size: 14px; transition: background .15s, border-color .15s; }
+.btn:hover { background: var(--surface-2); border-color: var(--ink-2); }
+.btn.primary { background: var(--p-y400); color: var(--p-g950); border-color: var(--p-y500); }
+.btn.primary:hover { background: var(--p-y500); }
+.btn.sm { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.btn.ghost { background: transparent; border-color: transparent; }
+.btn.danger { color: var(--bad); border-color: currentColor; background: var(--card); }
+
+/* ---------- البطاقات والمؤشرات ---------- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+.card > .hd { border-bottom: 1px solid var(--line-2); }
+.card > .hd h3 { font-size: var(--fs-lg); }
+.kpis { gap: 12px; }
+.kpi { background: var(--card); border: 1px solid var(--line) !important; border-radius: var(--r-lg); position: relative; padding: 14px 16px; }
+.kpi::before { content: ""; position: absolute; inset-inline-start: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; background: var(--rd-k, var(--p-s300)); }
+[dir=rtl] .kpi::before { border-radius: 4px 0 0 4px; }
+.kpi .l { color: var(--muted); font-weight: 600; font-size: var(--fs-sm); }
+.kpi .v { font-size: 28px; color: var(--ink); }
+.kpi .s { color: var(--muted); }
+.kpi.warn, .kpi.bad { --rd-k: var(--bad); }
+.kpi.brand { --rd-k: var(--p-y400); }
+a.kpi:hover { border-color: var(--ink-2); }
+
+/* ---------- الشارات (AA ≥ 4.5) ---------- */
+.badge { font-size: var(--fs-xs); font-weight: 700; border-radius: var(--r-sm); padding: 2px 8px; background: var(--gray-soft); color: var(--ink-2); border: 1px solid transparent; }
+.badge.ok { background: var(--ok-soft); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+.badge.warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+.badge.bad { background: var(--bad-soft); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+.badge.brand { background: var(--machine-soft); color: var(--ink); border-color: var(--p-y500); }
+.rem .bg { color: var(--warn); background: var(--warn-soft); }
+
+/* ---------- الجداول ---------- */
+.tbl th { background: var(--th-bg); color: var(--ink); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); padding: 10px 12px; }
+.tbl td { border-bottom: 1px solid var(--line-2); padding: 10px 12px; color: var(--ink); }
+.tbl tbody tr:hover td { background: var(--row-hover); }
+.tbl tr.cancelled td { color: var(--muted) !important; text-decoration: line-through; }
+.tbl .pn { color: var(--brand); font-weight: 600; }
+
+/* ---------- الحقول ---------- */
+input[type=text], input[type=number], input[type=date], input[type=time], input[type=password], input[type=search], select, textarea {
+  background: var(--input-bg); color: var(--ink); border: 1px solid var(--input-line); border-radius: var(--r-md); min-height: var(--in-h); font-size: 15px; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .9; }
+input:focus, select:focus, textarea:focus { outline: 3px solid color-mix(in srgb, var(--p-y400) 55%, transparent); border-color: var(--p-y500); }
+.fld label { font-weight: 600; color: var(--ink); }
+.tbl input, .tbl select { min-height: 38px; }
+
+/* ---------- التبويبات والرقائق ---------- */
+.tabs { border-bottom: 1px solid var(--line); }
+.tabs button { font-weight: 600; min-height: 44px; color: var(--muted); }
+.tabs button.on { color: var(--ink); border-bottom: 3px solid var(--p-y400); }
+.chip { background: var(--card); border: 1px solid var(--input-line); color: var(--ink); min-height: 34px; display: inline-flex; align-items: center; font-weight: 600; }
+.chip.on { background: var(--p-y400); color: var(--p-g950); border-color: var(--p-y500); }
+.seg { background: var(--card); border-color: var(--input-line); }
+.seg button.on { background: var(--p-g850); color: #fff; }
+
+/* ---------- لوحة البحث الكبيرة ---------- */
+.hero-search { background: var(--p-g850); border-radius: var(--r-lg); }
+.hero-search h2 { font-size: var(--fs-xl); }
+
+/* ---------- عِيد (المساعد): أصغر ولا يغطي المحتوى ---------- */
+#eid-fab { width: 52px; height: 52px; }
+#eid-fab .nm { display: none; }
+
+/* ---------- النوافذ والقوائم المنسدلة ---------- */
+.modal, .gs-res, .ac-list, .user-menu .menu { background: var(--card); color: var(--ink); border-color: var(--line); }
+.ac-list div.sel, .ac-list div:hover, .gs-res a:hover, .gs-res a.sel { background: var(--machine-soft); }
+.alert.warn { background: var(--warn-soft); color: var(--ink); border-inline-start: 4px solid var(--warn); }
+.alert.bad { background: var(--bad-soft); color: var(--ink); border-inline-start: 4px solid var(--bad); }
+.alert.ok { background: var(--ok-soft); color: var(--ink); border-inline-start: 4px solid var(--ok); }
+.alert.info { background: var(--info-soft); color: var(--ink); border-inline-start: 4px solid var(--info); }
+
+/* ---------- الإطارات: حقل البحث كان بلا تنسيق + نصوص 11px ---------- */
+#main input:not([type=checkbox]):not([type=radio]) { min-height: 38px; }
+.pos-card { background: var(--card); color: var(--ink); font-size: 13px; }
+.tm-seat, .pos, .sn, .br { font-size: 12.5px !important; }
+
+/* ---------- الوضع الداكن: تحويل البقع البيضاء الثابتة ---------- */
+[data-theme="dark"] .kpi, [data-theme="dark"] .card, [data-theme="dark"] .pos-card, [data-theme="dark"] .rem, [data-theme="dark"] .filters,
+[data-theme="dark"] .seg, [data-theme="dark"] .chip:not(.on), [data-theme="dark"] .btn:not(.primary), [data-theme="dark"] .action-card, [data-theme="dark"] .doc-tile,
+[data-theme="dark"] .rem-grp, [data-theme="dark"] .sres .list > a, [data-theme="dark"] .sres .sr-row, [data-theme="dark"] .inv-sec { background-color: var(--card) !important; color: var(--ink); border-color: var(--line); }
+[data-theme="dark"] .tbl td { background: transparent; }
+[data-theme="dark"] .tbl th, [data-theme="dark"] .rem-grp > div:first-child { background: var(--th-bg) !important; color: var(--ink); }
+[data-theme="dark"] .tbl tfoot td { background: var(--surface-2); }
+[data-theme="dark"] #topnav { background: var(--p-g900); }
+[data-theme="dark"] .hero-search { background: var(--p-g800); }
+[data-theme="dark"] .tot-strip, [data-theme="dark"] .right-total { background: var(--surface-2); color: var(--ink); }
+[data-theme="dark"] input:disabled, [data-theme="dark"] select:disabled { background: var(--p-g800); color: var(--muted); }
+[data-theme="dark"] #main [style*="background:#fff"], [data-theme="dark"] #main [style*="background: #fff"], [data-theme="dark"] #main [style*="background:#f"] { background: var(--card) !important; }
+[data-theme="dark"] .muted, [data-theme="dark"] .small.muted { color: var(--muted) !important; }
+[data-theme="dark"] .chart .gl { stroke: var(--line); } [data-theme="dark"] .chart .ax { fill: var(--muted); }
+[data-theme="dark"] .tbl tr.low td.qty-cell { color: var(--bad); }
+
+/* ==========================================================================
+   الهاتف (≤ 640px)
+   ========================================================================== */
+@media (max-width: 640px) {
+  main#main { padding: 14px 12px 110px; }
+  .page-head h1 { font-size: 22px; }
+  .page-head .actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .page-head .actions .btn { justify-content: center; }
+  .page-head .actions .btn.primary { grid-column: 1 / -1; }
+  #top .gsearch input::placeholder { font-size: 14px; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kpi { padding: 12px; }
+  .kpi .v { font-size: 22px; overflow-wrap: anywhere; }
+  .kpi .l { font-size: 12.5px; }
+  #sys-warn details { padding: 8px 14px; }
+  /* الجداول → بطاقات */
+  table.rd-cards, table.rd-cards tbody, table.rd-cards tr, table.rd-cards td { display: block; width: 100%; }
+  table.rd-cards thead { display: none; }
+  table.rd-cards tr { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); margin: 0 0 10px; padding: 10px 12px; position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; }
+  table.rd-cards td { border: 0 !important; padding: 0 !important; display: flex; flex-direction: column; gap: 0; align-items: flex-start; min-height: 0; background: transparent !important; text-align: start !important; font-size: 14px; overflow-wrap: anywhere; }
+  table.rd-cards td::before { content: attr(data-th); color: var(--muted); font-size: 11.5px; font-weight: 600; flex: none; font-family: var(--font); line-height: 1.3; }
+  table.rd-cards td.rd-t1, table.rd-cards td.rd-t2 { grid-column: 1 / -1; }
+  table.rd-cards tr:has(input, select) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  table.rd-cards tr:has(input, select) td.rd-t1 { grid-column: 1 / -1; }
+  table.rd-cards td input, table.rd-cards td select { width: 100% !important; }
+  table.rd-cards td.rd-t1 { font-size: 16px; font-weight: 700; padding-bottom: 0 !important; }
+  table.rd-cards td.rd-t2 { font-size: 15px; font-weight: 600; padding-top: 0 !important; margin-bottom: 4px; }
+  table.rd-cards td.rd-t1::before, table.rd-cards td.rd-t2::before { content: none; }
+  table.rd-cards td:empty, table.rd-cards td.rd-blank { display: none; }
+  table.rd-cards tfoot { display: block; }
+  .card > .table-wrap, .card > .bd.flush { padding: 10px; background: transparent; }
+  .table-wrap { overflow: visible; }
+  /* شريط حفظ ثابت أسفل نماذج الإدخال */
+  .rd-savebar { position: sticky; bottom: 64px; z-index: 30; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 -8px 24px rgba(0,0,0,.12); }
+  .rd-savebar .bd { display: grid !important; grid-template-columns: 1fr 1fr; }
+  .rd-savebar .btn.primary { grid-column: 1 / -1; justify-content: center; min-height: 48px; font-size: 16px; }
+  #eid-fab { width: 44px; height: 44px; top: auto !important; bottom: 78px !important; left: 10px !important; right: auto !important; border-width: 2px; }
+  #eid-fab svg { width: 30px; height: 30px; }
+  .tabs { overflow-x: auto; flex-wrap: nowrap; white-space: nowrap; }
+}
+
+/* شريط تنقل سفلي للهاتف (مقترح) */
+.rd-sbtn { display: none; }
+#rd-bnav { display: none; }
+@media (max-width: 960px) {
+  #rd-bnav { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; bottom: 0; left: 0; right: 0; z-index: 60; background: var(--p-g850); border-top: 4px solid transparent; border-image: var(--hazard) 4; padding-bottom: env(safe-area-inset-bottom); }
+  #rd-bnav a, #rd-bnav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 60px; color: #D9D3C5; font: 600 12px var(--font); background: none; border: 0; text-decoration: none !important; }
+  #rd-bnav .on { color: var(--p-y400); }
+  #rd-bnav .cta { color: var(--p-y400); }
+  #rd-bnav .cta span.b { color: var(--p-g950); }
+  #rd-bnav .cta span.b { background: var(--p-y400); border-radius: 50%; width: 46px; height: 46px; display: grid; place-items: center; margin-top: -18px; box-shadow: 0 0 0 4px var(--p-g850); }
+}
+
+[data-theme="dark"] #top .user-menu > .btn { background: transparent !important; color: #F4F0E5; border-color: transparent; }
+@media (max-width: 640px) {
+  #top .gsearch, .rd-theme { display: none !important; }
+  .rd-sbtn { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; color: #fff; border: 1px solid rgba(255,253,247,.3); margin-inline-start: auto; }
+  .wh-in:not(.sec) { display: none; }
+  .wh-bar { padding: 12px; position: static !important; }
+  .filters, .card .filters { gap: 8px; }
+}
+
+.tbl th, .kpi .v small, .kpi .v .d { font-family: var(--font) !important; letter-spacing: 0; }
+@media (max-width: 640px) {
+  .page-head .actions { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  #main .btn { max-width: 100%; white-space: normal; text-align: center; line-height: 1.3; }
+  .wh-bar:not(:has(.wh-in.sec)) { display: none; }
+  .filters .fld { flex: 1 1 100%; }
+  .page-head .actions .btn:not(.primary) { font-size: 13px; padding: 0 6px; }
+}
+@media (max-width: 640px) { [dir=rtl] table.rd-cards td { direction: rtl; text-align: right !important; } }
