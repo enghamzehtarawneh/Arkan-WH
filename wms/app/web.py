@@ -17,7 +17,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, quote, urlparse
 
-from . import agent, backup, health, ux, comp, getools, notify, replica, selfupdate, tires, tyreflow, config, core, db, demo, extra, importer, oils, pm, integrity, reports, scanner, units, xlsx
+from . import agent, backup, health, ux, comp, getools, notify, replica, selfupdate, tires, tyreflow, config, core, db, demo, extra, importer, oils, pm, integrity, reports, scanner, training, units, xlsx
 from .core import AppError, int_or_none, text
 
 ROUTES = []
@@ -278,7 +278,7 @@ class Handler(BaseHTTPRequestHandler):
                     if not core.has(user, *perms):
                         return self._send_json({'error': 'ليست لديك صلاحية: %s' % ' أو '.join(
                             core.PERMS[p][1] for p in perms if p in core.PERMS)}, 403)
-            if method in ('POST', 'PUT', 'DELETE') and user and user['role'] != 'developer' and u.path not in DEVICE_FREE:
+            if method in ('POST', 'PUT', 'DELETE') and user and user['role'] != 'developer' and u.path not in DEVICE_FREE and not config.TRAINING:
                 mode = self.device_mode()
                 if (mode == 'all' or (mode == 'stock' and u.path.startswith(STOCK_PREFIX))) and not self._device():
                     return self._send_json({'error': 'هذا الجهاز مخصص للمتابعة فقط. تتم العمليات من جهاز المستودع المعتمد.'}, 403)
@@ -475,7 +475,8 @@ def r_status(ctx):
         n = db.scalar(conn, 'SELECT COUNT(*) FROM users')
         s = public_settings(conn)
     return {'setup_needed': n == 0, 'company_name': s['company_name'], 'company_name_en': s['company_name_en'],
-            'project_name': s['project_name'], 'version': config.VERSION, 'developer': config.DEVELOPER}
+            'project_name': s['project_name'], 'version': config.VERSION, 'developer': config.DEVELOPER,
+            'training': config.TRAINING, 'training_roles': training.roles() if config.TRAINING and n else []}
 
 
 @route('POST', '/api/setup', 'public')
@@ -487,13 +488,32 @@ def r_setup(ctx):
             raise AppError('تم إعداد النظام مسبقاً')
         uid, recovery_key = core.setup_system(conn, ctx.body)
         dev = db.one(conn, 'SELECT * FROM users WHERE id=?', (uid,))
-        if ctx.body.get('demo'):
+        if ctx.body.get('demo') or config.TRAINING:      # نسخة التدريب: البيانات التجريبية دائماً
             demo.load(conn, dev)
+        if config.TRAINING:
+            training.create_accounts(conn, dev)
         integrity.seal(conn, dev)
-        core.audit(conn, dev, 'setup', 'system', None, 'إعداد النظام' + (' مع بيانات تجريبية' if ctx.body.get('demo') else ''))
+        core.audit(conn, dev, 'setup', 'system', None, 'إعداد النظام' + (' مع بيانات تجريبية' if ctx.body.get('demo') or config.TRAINING else ''))
+    if config.TRAINING:
+        training.save_base()                             # نقطة البداية لإعادة الضبط (قبل أي جلسة)
+    with db.tx() as conn:
         token = core.create_session(conn, uid)
     ctx.set_cookie(token)
     return {'ok': True, 'recovery_key': recovery_key}
+
+
+@route('POST', '/api/training/login', 'public')
+def r_training_login(ctx):
+    """نسخة التدريب: دخول ببطاقة الدور، لحسابات التدريب فقط"""
+    with db.tx() as conn:
+        u, token = training.login(conn, core.text(ctx.body.get('role'), 40))
+    ctx.set_cookie(token)
+    return {'user': core.public_user(u)}
+
+
+@route('POST', '/api/training/reset', 'admin')
+def r_training_reset(ctx):
+    return training.reset(ctx.user)
 
 
 @route('POST', '/api/dev/recover', 'public')

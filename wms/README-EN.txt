@@ -1,5 +1,5 @@
 ﻿Project Warehouse Management System — ARKAN for Contracting Construction & Mining Work L.T.D
-Version 1.0.0-20261212
+Version 1.0.0-20261212.2
 
 FEATURES
 - Top menu: Home, Warehouse, Repairs, Purchasing, Vouchers, Cost centers, Reports, Settings.
@@ -109,3 +109,5 @@ Windows setup wizard (Inno Setup): main/standby role, data folder off the Window
 Signed releases: deleted/modified program files restored automatically; unsigned updates refused. Warning when data is on the Windows disk.
 
 Phone app (PWA) and weak connectivity: the app shell (~250 KB gzipped) is cached on the phone and updates itself with each build; no balances or costs are ever stored on the phone. When the server is unreachable a red "Not connected" bar appears and retries every 10 seconds; nothing is saved while offline. Installing as an app needs https: Tailscale off-site, or on-site use mkcert (mkcert -install; mkcert -cert-file cert.pem -key-file key.pem <main IP> <standby IP> localhost), set ssl_cert/ssl_key in config.ini, and install only rootCA.pem on phones as a CA certificate (never copy rootCA-key.pem). Then Chrome menu → Install app, or Safari Share → Add to Home Screen.
+
+Standalone training copy: run make-training-copy.bat once. It creates the folder ArkanWarehouse-Training next to the program: a full copy with its own database and settings (config.ini: mode = training, port 8081) that never touches the real system. Run START-Windows.bat inside it; the first-time setup loads the demo data and three training accounts. Trainees open http://<computer IP>:8081 and click their role card (storekeeper, mechanical engineer, maintenance manager) with no password, and their guided tour starts. A yellow bar marks every page. The administrator sees "Reset data" (restores the demo data and signs everyone out). The training copy sends no phone alerts, never works with a standby computer and never copies to the extra backup folder or archive. Upload the same signed update in the training copy's own Settings as well.

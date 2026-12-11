@@ -35,9 +35,12 @@ try:
     PORT = int(os.environ.get('WMS_PORT') or _get('server', 'port', '8080'))
 except ValueError:
     PORT = 8080
+# نسخة التدريب المستقلة: mode = training في config.ini (راجع app/training.py)
+MODE = (os.environ.get('WMS_MODE') or _get('server', 'mode', '')).strip().lower()
+TRAINING = MODE == 'training'
 OPEN_BROWSER = (_get('server', 'open_browser', 'yes').lower() not in ('no', '0', 'false'))
 
-VERSION = '1.0.0-20261212'
+VERSION = '1.0.0-20261212.2'
 DEVELOPER = 'Eng. Hamzeh N. Tarawneh'
 DEVELOPER_AR = 'برمجة وتطوير: Eng. Hamzeh N. Tarawneh'
 MAX_BODY = 40 * 1024 * 1024          # أقصى حجم طلب (للمرفقات)

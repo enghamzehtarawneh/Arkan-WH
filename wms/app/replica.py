@@ -116,6 +116,8 @@ def setup(conn):
 
 
 def enable(user):
+    if config.TRAINING:
+        raise db_error('نسخة التدريب لا تعمل مع جهاز احتياطي')
     s = state()
     if s['role'] != 'primary':
         raise db_error('هذا الجهاز احتياطي — التفعيل يكون على الجهاز الرئيسي')
@@ -518,6 +520,8 @@ def start():
 
 def join(primary_url, token):
     """تحويل هذا الجهاز إلى احتياطي لجهاز رئيسي (يمسح بياناته المحلية بنسخة الرئيسي)"""
+    if config.TRAINING:
+        raise db_error('نسخة التدريب لا تعمل مع جهاز احتياطي')
     url = (primary_url or '').strip().rstrip('/')
     if not url.startswith(('http://', 'https://')):
         url = 'http://' + url

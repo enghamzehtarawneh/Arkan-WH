@@ -84,9 +84,12 @@ def main():
     db.init()
     with db.tx() as conn:
         replica.setup(conn)
-    if replica.is_standby():
-        replica.start()
-    notify.start()
+    if config.TRAINING:      # نسخة التدريب: لا جهاز احتياطي ولا تنبيهات هاتف
+        safe_print('  *** TRAINING COPY (mode = training): demo data only — no alerts, no standby, no archive copy ***')
+    else:
+        if replica.is_standby():
+            replica.start()
+        notify.start()
     if not backup.check_integrity():
         safe_print('!' * 64)
         safe_print('  WARNING: database integrity check FAILED: %s' % backup.STATE['integrity_msg'])
