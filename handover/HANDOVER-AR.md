@@ -276,7 +276,7 @@
 - `updater.verify_signature`: بلا MANIFEST يُفحص التحديث بالمفتاح العام المضمّن، إلا بوجود ملف `DEV-ALLOW-UNSIGNED`.
 - `/api/setup` من الجهاز نفسه فقط (`_is_local`). القفل `login_locked` حسب (المستخدم + IP)، وحد الـ IP العام كما هو.
 - أخطاء 500/503: رسالة عامة + `ref` في `error.log`. ترويسة nosniff ضمن `SECURITY_HEADERS`. تحذير HTTP للمدير في `/api/me`.
-- المثبّت: Python 3.13.18 embeddable + `-PySha256` (تُحفظ في `installer/python-<ver>-embed-amd64.sha256`).
+- المثبّت: Python 3.13.17 embeddable (آخر 3.13 بملفات ويندوز؛ 3.13.18 مصدر فقط)، بصمته في `installer/python-3.13.17-embed-amd64.sha256`. Setup.exe يُبنى على GitHub بـ workflow «بناء ملف التثبيت» (`.github/workflows/build-setup.yml`): من حزمة موقّعة (أدوات installer/ من main)، مع تجربة تثبيت صامت وتشغيل وإلغاء. على PR يمسّ installer/ يُبنى نسخة UNSIGNED للفحص فقط. الإرفاق بـ Release بعد موافقة حمزة.
 - تغيّرت كلمة مرور المبرمج في الاختبارات والأدوات إلى `dev1234567`.
 - الاختبارات: `python3 tests/test_security.py` يُضاف إلى قائمة ما قبل التسليم. اختبار تثبيت الشهادة يحتاج `openssl` ويُتخطّى بدونه.
 - معلّق ومقبول: تنبيهات ntfy عبر ntfy.sh العام (القنوات سرية وبلا مبالغ). وما زالت مفاتيح الخدمات تُنقل إلى الجهاز الاحتياطي، لأنه يحتاجها عند ترقيته إلى رئيسي.

@@ -1,14 +1,21 @@
 ﻿# Builds ArkanWMS-Setup-x.y.z.exe on the developer's Windows computer.
 # Needs: internet (to download the embeddable Python once) and Inno Setup 6.3+ (free: https://jrsoftware.org/isdl.php).
 # Run from this "installer" folder inside a SIGNED release folder (MANIFEST.json + MANIFEST.sig present).
-# Python 3.13.18 = the same version the test suite runs on. 3.12 gets source-only security fixes (no new embeddable builds).
+# Python 3.13.17 = the last 3.13 release with Windows binaries (3.13.18+ are source-only security releases); same 3.13 line
+# the test suite runs on. Its verified SHA-256 is kept next to this script (python-<ver>-embed-amd64.sha256).
 # PySha256: the SHA-256 of python-<ver>-embed-amd64.zip as published on the python.org release page (Files table).
-param([string]$PyVer = '3.13.18', [string]$PySha256 = '')
+# -AllowUnsigned: test builds only (GitHub Actions on a pull request). The output name gets -UNSIGNED and must never be shipped.
+param([string]$PyVer = '3.13.17', [string]$PySha256 = '', [switch]$AllowUnsigned)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $release = Split-Path -Parent $here
 $build = Join-Path $here 'build'
-if (-not (Test-Path (Join-Path $release 'MANIFEST.sig'))) { throw 'This release is not signed (MANIFEST.sig missing). Sign it first with sign_release.py.' }
+$suffix = ''
+if (-not (Test-Path (Join-Path $release 'MANIFEST.sig'))) {
+    if (-not $AllowUnsigned) { throw 'This release is not signed (MANIFEST.sig missing). Sign it first with sign_release.py.' }
+    $suffix = '-UNSIGNED'
+    Write-Warning 'UNSIGNED test build: for checking only, never install it on the site.'
+}
 Remove-Item -Recurse -Force $build -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $build | Out-Null
 
@@ -53,7 +60,7 @@ foreach ($k in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 
 $iscc = $cands | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup (ISCC.exe) was not found. Install Inno Setup 6.3 or later from https://jrsoftware.org/isdl.php, then run this again.' }
 Write-Host "Using $iscc"
-& $iscc (Join-Path $here 'ArkanWMS.iss')
+& $iscc "/DOutSuffix=$suffix" (Join-Path $here 'ArkanWMS.iss')
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed ($LASTEXITCODE)" }
 Write-Host ''
 Write-Host 'Done: ' (Join-Path $here 'output')
