@@ -120,6 +120,7 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Setup exited with $($p.ExitCode)" }
           $app = Join-Path $env:ProgramFiles 'ArkanWMS'
           Get-Content (Join-Path $app 'install-info.txt')
+          if (-not (Select-String -Path (Join-Path $app 'install-info.txt') -Pattern 'System started: YES' -Quiet)) { throw 'The setup reported that the system did not start.' }
           if (-not (Test-Path (Join-Path $app 'python\pythonw.exe'))) { throw 'The bundled Python was not installed.' }
           $task = Get-ScheduledTask -TaskName 'ARKAN WMS'
           if ($task.Actions[0].Execute -notlike "$app\python\pythonw.exe") { throw "The service does not use the bundled Python: $($task.Actions[0].Execute)" }

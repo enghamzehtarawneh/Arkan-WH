@@ -37,9 +37,12 @@ try {
 
     Start-ScheduledTask -TaskName $task
     $ok = $false
-    for ($i = 0; $i -lt 60; $i++) {
+    # the first start can take a few minutes (antivirus scans the new Python files): wait up to 5 minutes
+    $t0 = Get-Date
+    while (((Get-Date) - $t0).TotalSeconds -lt 300) {
         try { Invoke-WebRequest -UseBasicParsing "http://localhost:$Port/api/status" -TimeoutSec 2 | Out-Null; $ok = $true; break } catch { Start-Sleep -Seconds 1 }
     }
+    $log += ('Waited for the system: ' + [int]((Get-Date) - $t0).TotalSeconds + ' s.')
     $ips = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
         ForEach-Object { "  http://$($_.IPAddress):$Port" }
     $text = @('ARKAN Warehouse & Maintenance System', '', ('On this computer:  http://localhost:' + $Port), '',
