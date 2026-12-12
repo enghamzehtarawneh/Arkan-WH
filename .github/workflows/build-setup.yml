@@ -87,7 +87,9 @@ jobs:
           # Second opinion on the pinned SHA-256: it must also appear on python.org's own release page.
           $pinned = (Get-Content (Join-Path $inst "python-$pyVer-embed-amd64.sha256") -Raw).Trim().ToLower()
           $page = (Invoke-WebRequest -UseBasicParsing "https://www.python.org/downloads/release/python-$($pyVer -replace '\.', '')/").Content.ToLower()
-          if (-not $page.Contains($pinned)) {
+          # the page splits each hash into 16-character pieces with tags in between: compare on the text without tags/spaces
+          $flat = $page -replace '<[^>]+>', '' -replace '\s', ''
+          if (-not $flat.Contains($pinned)) {
             # Show what python.org publishes for the embeddable zip and what the file really hashes to, then stop.
             $zip = Join-Path $env:RUNNER_TEMP "python-$pyVer-embed-amd64.zip"
             Invoke-WebRequest -UseBasicParsing "https://www.python.org/ftp/python/$pyVer/python-$pyVer-embed-amd64.zip" -OutFile $zip
@@ -98,9 +100,9 @@ jobs:
             throw "The pinned SHA-256 for Python $pyVer is not on python.org's release page."
           }
           Write-Host "Python $pyVer SHA-256 confirmed on python.org."
-          $args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $inst 'build-setup.ps1'))
-          if ('${{ steps.prep.outputs.unsigned }}') { $args += '-AllowUnsigned' }
-          & powershell.exe @args
+          $bargs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $inst 'build-setup.ps1'))
+          if ('${{ steps.prep.outputs.unsigned }}') { $bargs += '-AllowUnsigned' }
+          & powershell.exe @bargs
           if ($LASTEXITCODE -ne 0) { throw "build-setup.ps1 failed ($LASTEXITCODE)" }
           $exe = Get-ChildItem (Join-Path $inst 'output') -Filter 'ArkanWMS-Setup-*.exe' | Select-Object -First 1
           if (-not $exe) { throw 'No setup file was produced.' }
