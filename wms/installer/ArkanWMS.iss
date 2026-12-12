@@ -265,13 +265,14 @@ begin
       ExpandConstant('{app}') + '" -Data "' + DataDir + '" -Port ' + Port;
     WizardForm.StatusLabel.Caption := 'Starting the system service ...';
     if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
-      MsgBox('The program was installed, but the service did not start (code ' + IntToStr(Code) + ').' + #13#10 +
-        'See ' + ExpandConstant('{app}\install-info.txt') + ' and the data folder error.log.', mbError, MB_OK);
+      SuppressibleMsgBox('The program was installed, but the service did not start (code ' + IntToStr(Code) + ').' + #13#10 +
+        'See ' + ExpandConstant('{app}\install-info.txt') + ' and the data folder error.log.', mbError, MB_OK, IDOK);
   end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
-    MsgBox('The program was removed. Your DATA FOLDER (database, attachments, backups) was kept and was NOT deleted.', mbInformation, MB_OK);
+    // Suppressible: a silent uninstall (/VERYSILENT /SUPPRESSMSGBOXES) must not wait for a click
+    SuppressibleMsgBox('The program was removed. Your DATA FOLDER (database, attachments, backups) was kept and was NOT deleted.', mbInformation, MB_OK, IDOK);
 end;

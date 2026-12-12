@@ -42,10 +42,10 @@ try {
     }
     $ips = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
         ForEach-Object { "  http://$($_.IPAddress):$Port" }
-    $text = @('ARKAN Warehouse & Maintenance System', '', 'On this computer:  http://localhost:' + $Port, '',
+    $text = @('ARKAN Warehouse & Maintenance System', '', ('On this computer:  http://localhost:' + $Port), '',
         'Other computers and phones on the same network:') + $ips + @('',
         'Tip: reserve this computer''s IP address in the router (DHCP reservation) so the address never changes.', '',
-        'Data folder: ' + $Data, '', 'Setup log:') + $log + @('', ('System started: ' + $(if ($ok) { 'YES' } else { 'NO - see error.log in the data folder' })))
+        ('Data folder: ' + $Data), '', 'Setup log:') + $log + @('', ('System started: ' + $(if ($ok) { 'YES' } else { 'NO - see error.log in the data folder' })))
     Set-Content -Path $info -Value $text -Encoding UTF8
     if (-not $ok) { exit 3 }
     exit 0
