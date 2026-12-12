@@ -366,7 +366,12 @@
 
 ## 23) بناء 1.0.0-20261212.2 — نسخة التدريب المستقلة (2026-12-12)
 - **القرار:** اقترح حمزة «نسخة من البرنامج مستقلة demo ولها قواعد منفصلة وكلشي منفصل» واعتمدها («نعم اعتمد»). حلّت محل تصميم «الخادم الثاني على 8081 داخل النظام نفسه» (معاينة `project-files/previews/training-mode/`، لم يُنفَّذ).
-- التشغيل: `make-training-copy.bat` ينسخ البرنامج (بدون data و config.ini) إلى `..\ArkanWarehouse-Training` ويكتب config.ini فيه: `mode = training` والمنفذ 8081. يمكن أيضاً `WMS_MODE=training`.
+- ثم طلب (2026-12-12): «عند تنزيل البرنامج ينزل النظام كامل مستقل وبجانبه النظام التجريبي»، واختار «نسخ منفصلة + تعديل خيارات التحديث» (بدل ملفات برنامج مشتركة).
+- المكان: مجلد شقيق باسم مجلد النظام + `-Training` (Setup: `ArkanWMS-Training`؛ zip: `ArkanWarehouse-Training`)، config.ini فيه `mode = training` والمنفذ = منفذ النظام + 1. `updater.training_dir()` يجده بهذا الاسم.
+- Setup (`ArkanWMS.iss`): مهمة `training` (مفعّلة، `TrainingAllowed` يمنعها على الجهاز الاحتياطي) تنسخ البرنامج وPython مرة ثانية إلى `{code:TrainDir}`، تكتب config.ini إن لم يوجد، وتسجّل خدمة `ARKAN WMS Training` عبر `install-service.ps1 -Task`. اختصار «ARKAN Training System». `uninstall-service.ps1` يحذف المهمتين. **لم يُجرَّب Inno Setup هنا (لا ويندوز)**: جرّبه عند بناء Setup.
+- zip: `make-training-copy.bat` (robocopy بدون data/config.ini، المنفذ = منفذ النظام + 1). يمكن أيضاً `WMS_MODE=training`.
+- التحديث: `updater.py --base <مجلد>` يحدّث مجلداً آخر بنفس (أحدث) برنامج التحديث؛ `TASK` يُحسب من mode. بعد نجاح تحديث النظام: `--with-training` (من الإعدادات، خيار «تحديث نسخة التدريب أيضاً» مفعّل افتراضياً) أو سؤال في UPDATE-Windows.bat ← `update_training(KEPT_ZIP)` يشغّل `--base <training> --zip <الملف في _previous> --yes --restart` بلا متغيرات WMS_* ويكتب `training`/`training_message` في update-status.json. `selfupdate.status()` يعيد `training_copy`. نسخة التدريب تقبل أيضاً رفع تحديث خاص بها.
+- اختبار: القسم 11 في `tools/test_updater.py` (تحديث ذاتي مع نسخة التدريب: الإصدار، config/data محفوظة، تعود للعمل على منفذها).
 - الكود: `config.MODE` و`config.TRAINING`. `app/training.py`:
   - `ACCOUNTS`: store.t/mech.t/mgr.t (storekeeper/mech_engineer/maint_manager) بكلمة مرور عشوائية؛ الدخول من بطاقة الدور فقط.
   - `r_setup` في التدريب يحمّل الـ demo وينشئ الحسابات ثم `save_base()` (نسخة `training-base.db` بلا جلسات).

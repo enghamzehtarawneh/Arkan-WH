@@ -549,14 +549,18 @@ async function sysUpdateCard(el) {
   if (L && L.state === 'done') st = '<div class="alert ok">' + T('آخر تحديث من الإعدادات: من {0} إلى {1} — {2}', esc(L.version_from || ''), esc(L.version_now || L.version_to || ''), esc(L.updated || '')) + '</div>';
   else if (L && L.state === 'failed') st = '<div class="alert bad">' + T('فشل آخر تحديث، وبقي الإصدار {0} يعمل كما هو.', esc(L.version_now || L.version_from || su.current)) + (L.message ? '<br><span class="ltr small">' + esc(L.message) + '</span>' : '') + '</div>';
   else if (L && L.state === 'running') st = '<div class="alert warn">' + T('تحديث إلى {0} قيد التنفيذ…', esc(L.version_to || '')) + '</div>';
+  if (L && L.training === 'done') st += '<div class="alert ok">' + T('نسخة التدريب حُدِّثت بنفس الملف.') + '</div>';
+  else if (L && L.training === 'running') st += '<div class="alert warn">' + T('جارِ تحديث نسخة التدريب…') + '</div>';
+  else if (L && L.training === 'failed') st += '<div class="alert bad">' + T('تعذّر تحديث نسخة التدريب، وبقيت على إصدارها السابق.') + (L.training_message ? '<br><span class="ltr small">' + esc(L.training_message) + '</span>' : '') + '</div>';
   el.innerHTML = '<p>' + T('ارفع ملف الإصدار الجديد كما يصلك من المبرمج (ArkanWarehouse-v….zip). يُقبل فقط إذا كان موقّعاً بمفتاح المبرمج وأحدث من الإصدار الحالي.') + '</p>' +
     '<p class="muted small">' + T('قبل الاستبدال تُؤخذ نسخة احتياطية تلقائياً، وعند أي فشل يعود الإصدار السابق. يتوقف النظام نحو دقيقة ثم يعود. الرجوع لإصدار أقدم من UPDATE-Windows.bat على جهاز الخادم فقط.') + '</p>' +
-    infoGrid([[T('الإصدار الحالي'), su.current]]) + st + '<div style="margin-top:10px">' + btn(T('رفع ملف التحديث'), 'up', 'id="su-up"', 'primary') + '</div>';
+    infoGrid([[T('الإصدار الحالي'), su.current]].concat(su.training_copy ? [[T('نسخة التدريب'), su.training_copy]] : [])) + st + '<div style="margin-top:10px">' + btn(T('رفع ملف التحديث'), 'up', 'id="su-up"', 'primary') + '</div>';
   $('#su-up').onclick = async () => {
     const f = await pickFile('.zip'); if (!f) return;
     const r = await formModal({ title: T('تحديث النظام'), submit: T('رفع وتحديث'), intro: '<p>' + T('الملف: {0}', esc(f.name)) + '</p><p class="muted small">' + T('اكتب كلمة مرور المبرمج للتأكيد.') + '</p>',
-      fields: [{ key: 'password', label: T('كلمة المرور'), type: 'password', required: true }],
-      onSubmit: async d => POST('/api/system/update', { filename: f.name, data: await fileToB64(f), password: d.password }) });
+      fields: [{ key: 'password', label: T('كلمة المرور'), type: 'password', required: true }].concat(su.training_copy ?
+        [{ key: 'with_training', label: T('تحديث نسخة التدريب أيضاً بنفس الملف'), type: 'checkbox', def: 1 }] : []),
+      onSubmit: async d => POST('/api/system/update', { filename: f.name, data: await fileToB64(f), password: d.password, with_training: !!d.with_training }) });
     if (r && r.version) sysUpdateWait(r.version);
   };
 }

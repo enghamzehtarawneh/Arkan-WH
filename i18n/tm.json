@@ -3645,5 +3645,9 @@
 "نسخة التدريب: بيانات تجريبية، لا شيء هنا يمسّ المستودع الحقيقي": "Training copy: demo data, nothing here touches the real warehouse",
 "نقطة البداية غير موجودة. احذف مجلد data في نسخة التدريب وأعد الإعداد الأول.": "The starting point is missing. Delete the data folder in the training copy and run the first-time setup again.",
 "نموذج الزيوت والعدادات والصيانة": "Oil form, meters and maintenance",
-"هذه العملية متاحة في نسخة التدريب فقط": "This is available in the training copy only"
+"هذه العملية متاحة في نسخة التدريب فقط": "This is available in the training copy only",
+"تحديث نسخة التدريب أيضاً بنفس الملف": "Also update the training copy with the same file",
+"تعذّر تحديث نسخة التدريب، وبقيت على إصدارها السابق.": "The training copy could not be updated; it stays on its previous version.",
+"جارِ تحديث نسخة التدريب…": "Updating the training copy…",
+"نسخة التدريب حُدِّثت بنفس الملف.": "The training copy was updated with the same file."
 }

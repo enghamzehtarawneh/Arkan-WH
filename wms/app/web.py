@@ -1768,7 +1768,7 @@ def r_sysupdate(ctx):
         raise AppError('كلمة المرور غير صحيحة')
     raw = _decode_upload(ctx.body, config.MAX_BODY)
     try:
-        res = selfupdate.start(raw, ctx.user['full_name'])
+        res = selfupdate.start(raw, ctx.user['full_name'], ctx.body.get('with_training', True) not in (False, 0, '0', 'false'))
     except AppError as e:
         with db.tx() as conn:
             core.audit(conn, ctx.user, 'update_fail', 'system', None, 'رُفض ملف التحديث %s: %s' % (text(ctx.body.get('filename'), 120), e.message))

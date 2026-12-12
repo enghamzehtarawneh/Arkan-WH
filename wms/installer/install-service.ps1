@@ -1,8 +1,10 @@
 ﻿# Installs/refreshes the ARKAN WMS server as a start-up task running as SYSTEM, opens the firewall for the local
 # network, locks down the program and data folders, disables sleep, starts the system and writes the network addresses.
-param([Parameter(Mandatory = $true)][string]$App, [Parameter(Mandatory = $true)][string]$Data, [int]$Port = 8080)
+# The training copy (a separate folder next to the system) uses -Task 'ARKAN WMS Training'.
+param([Parameter(Mandatory = $true)][string]$App, [Parameter(Mandatory = $true)][string]$Data, [int]$Port = 8080,
+      [string]$Task = 'ARKAN WMS')
 $ErrorActionPreference = 'Stop'
-$task = 'ARKAN WMS'
+$task = $Task
 $info = Join-Path $App 'install-info.txt'
 $log = @()
 try {
@@ -22,8 +24,8 @@ try {
         -Description 'ARKAN Warehouse & Maintenance System server' | Out-Null
     $log += 'Service task registered.'
 
-    Get-NetFirewallRule -DisplayName 'ARKAN WMS' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    New-NetFirewallRule -DisplayName 'ARKAN WMS' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Profile Domain, Private | Out-Null
+    Get-NetFirewallRule -DisplayName $task -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    New-NetFirewallRule -DisplayName $task -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port -Profile Domain, Private | Out-Null
     $log += "Firewall opened for TCP $Port (domain and private networks)."
 
     # Only SYSTEM (the service) and Administrators may change anything; normal users only use the browser.
@@ -42,7 +44,8 @@ try {
     }
     $ips = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
         ForEach-Object { "  http://$($_.IPAddress):$Port" }
-    $text = @('ARKAN Warehouse & Maintenance System', '', 'On this computer:  http://localhost:' + $Port, '',
+    $title = $(if ($task -ne 'ARKAN WMS') { 'ARKAN Warehouse & Maintenance System - TRAINING COPY (demo data)' } else { 'ARKAN Warehouse & Maintenance System' })
+    $text = @($title, '', 'On this computer:  http://localhost:' + $Port, '',
         'Other computers and phones on the same network:') + $ips + @('',
         'Tip: reserve this computer''s IP address in the router (DHCP reservation) so the address never changes.', '',
         'Data folder: ' + $Data, '', 'Setup log:') + $log + @('', ('System started: ' + $(if ($ok) { 'YES' } else { 'NO - see error.log in the data folder' })))
