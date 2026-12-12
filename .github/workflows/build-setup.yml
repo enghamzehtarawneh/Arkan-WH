@@ -87,7 +87,16 @@ jobs:
           # Second opinion on the pinned SHA-256: it must also appear on python.org's own release page.
           $pinned = (Get-Content (Join-Path $inst "python-$pyVer-embed-amd64.sha256") -Raw).Trim().ToLower()
           $page = (Invoke-WebRequest -UseBasicParsing "https://www.python.org/downloads/release/python-$($pyVer -replace '\.', '')/").Content.ToLower()
-          if (-not $page.Contains($pinned)) { throw "The pinned SHA-256 for Python $pyVer is not on python.org's release page." }
+          if (-not $page.Contains($pinned)) {
+            # Show what python.org publishes for the embeddable zip and what the file really hashes to, then stop.
+            $zip = Join-Path $env:RUNNER_TEMP "python-$pyVer-embed-amd64.zip"
+            Invoke-WebRequest -UseBasicParsing "https://www.python.org/ftp/python/$pyVer/python-$pyVer-embed-amd64.zip" -OutFile $zip
+            Write-Host "Downloaded file SHA-256: $((Get-FileHash -Algorithm SHA256 $zip).Hash)"
+            $i = $page.IndexOf("embed-amd64.zip")
+            if ($i -ge 0) { Write-Host "python.org page near the embeddable zip:"; Write-Host ($page.Substring($i, [math]::Min(1500, $page.Length - $i)) -replace '<[^>]+>', ' ' -replace '\s+', ' ') }
+            Write-Host "64-hex values on the page:"; [regex]::Matches($page, '[0-9a-f]{64}') | ForEach-Object { $_.Value } | Select-Object -Unique | Write-Host
+            throw "The pinned SHA-256 for Python $pyVer is not on python.org's release page."
+          }
           Write-Host "Python $pyVer SHA-256 confirmed on python.org."
           $args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $inst 'build-setup.ps1'))
           if ('${{ steps.prep.outputs.unsigned }}') { $args += '-AllowUnsigned' }
