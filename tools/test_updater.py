@@ -304,7 +304,38 @@ for _ in range(240):
     except Exception: pass
     time.sleep(0.5)
 check(back == V2 and ver() == V2 and stj.get('state') == 'failed' and stj.get('running'), 'self-update: failed update -> previous version running again, status failed')
+
+# ---- 11) the training copy next to the system (<folder>-Training, mode = training): updated with the same file
+TRAIN = INST + '-Training'; TPORT = PORT + 1
+shutil.copytree(INST, TRAIN, ignore=shutil.ignore_patterns('__pycache__', 'data', '_previous', '_update_tmp', '*.zip', 'config.ini'))
+open(os.path.join(TRAIN, 'config.ini'), 'w', encoding='utf-8').write('[server]\nmode = training\nhost = 127.0.0.1\nport = %d\nopen_browser = no\ndata_dir =\n' % TPORT)
+os.makedirs(os.path.join(TRAIN, 'data')); open(os.path.join(TRAIN, 'data', 'keep.txt'), 'w').write('demo data')
+def tver(): return re.search(r"VERSION = '([^']+)'", rd(os.path.join(TRAIN, 'app', 'config.py'))).group(1)
+check(U.training_dir(INST) == TRAIN and U.training_dir(TRAIN) == '', 'training copy found next to the system (and not from itself)')
+check(api(op10b, 'GET', '/api/system/update')['training_copy'] == TRAIN, 'Settings shows the training copy')
+V4 = bump(4); good4 = make_signed_zip(V4, ZD)
+st, r = post_raw(op10b, '/api/system/update', {'filename': os.path.basename(good4), 'data': b64(good4), 'password': 'dev1234567', 'with_training': True})
+check(st == 200 and r.get('version') == V4, 'self-update with the training option accepted')
+stj = {}
+for _ in range(360):
+    try:
+        stj = json.load(open(os.path.join(INST, 'data', 'update-status.json'), encoding='utf-8'))
+        if stj.get('training') in ('done', 'failed', 'skipped', 'none'): break
+    except Exception: pass
+    time.sleep(0.5)
+print('training step:', stj.get('training'), stj.get('training_message', ''))
+check(ver() == V4 and stj.get('state') == 'done', 'system updated to %s' % V4)
+check(stj.get('training') == 'done' and tver() == V4, 'training copy updated with the same file (%s)' % tver())
+check('mode = training' in rd(os.path.join(TRAIN, 'config.ini')) and rd(os.path.join(TRAIN, 'data', 'keep.txt')) == 'demo data',
+      'training copy keeps its own config.ini and data')
+tv = None
+for _ in range(60):
+    try:
+        tv = json.loads(urllib.request.urlopen('http://127.0.0.1:%d/api/status' % TPORT, timeout=1).read().decode()); break
+    except Exception: time.sleep(0.5)
+check(tv and tv.get('version') == V4 and tv.get('training'), 'training copy started again on its own port in training mode')
+kill_servers_in(TRAIN)
 kill_servers_in(INST)
 
 print('\nALL PASSED' if not FAILS else '\n%d FAILED: %s' % (len(FAILS), FAILS))
-shutil.rmtree(W, ignore_errors=True)
+shutil.rmtree(W, ignore_errors=True); shutil.rmtree(INST + '-Training', ignore_errors=True)

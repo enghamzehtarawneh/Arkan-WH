@@ -180,6 +180,8 @@ def admin_save(conn, user, data):
 
 # ------------------------------------------------------------------ الإرسال
 def publish(cfg, topic, title, message, priority=3, click='', tags=None):
+    if config.TRAINING:
+        raise AppError('نسخة التدريب لا ترسل تنبيهات إلى الهواتف')
     body = {'topic': topic, 'title': title[:200], 'message': message[:3500], 'priority': int(priority)}
     if click:
         body['click'] = click
@@ -373,7 +375,7 @@ def _in_quiet(sub, now):
 def run_once(force_daily=False, now=None):
     """فحص واحد وإرسال ما استجد — يعيد عدد الرسائل المرسلة"""
     from . import replica
-    if replica.is_standby():
+    if replica.is_standby() or config.TRAINING:      # نسخة التدريب لا ترسل تنبيهات
         return 0
     with _LOCK:
         now = now or datetime.now()

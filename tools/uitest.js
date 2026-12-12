@@ -566,27 +566,28 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
 
   await step('flow guided tours: menu by permission, full OUT tour saved as done, Escape, PR tour opens a request, welcome once', async () => {
     await nav('/dashboard'); await page.evaluate(() => { document.querySelector('#modals').innerHTML = ''; });
+    const ck = async (sel, tag) => { try { await page.locator(sel).first().click({ timeout: 8000 }); } catch (e) { throw new Error(tag + ': ' + e.message.split('\n')[0]); } };
     const AR = /[؀-ۿ]/;
-    await page.locator('#tour-btn').click(); await page.locator('#tour-menu .tm-it').first().waitFor({ timeout: 4000 });
+    await ck('#tour-btn', 'click1'); await page.locator('#tour-menu .tm-it').first().waitFor({ timeout: 4000 });
     const items = await page.locator('#tour-menu .tm-it').count(); if (items !== 3) throw new Error('admin should see 3 tours, got ' + items);
     if (LANG === 'en' && AR.test(await page.locator('#tour-menu').textContent())) throw new Error('Arabic text in tour menu (en)');
-    await page.locator('#tour-menu [data-tour=out]').click(); await page.waitForFunction(() => location.hash === '#/vouchers/new/OUT' && document.querySelector('#tour-pop.center'), null, { timeout: 8000 });
+    await ck('#tour-menu [data-tour=out]', 'click2'); await page.waitForFunction(() => location.hash === '#/vouchers/new/OUT' && document.querySelector('#tour-pop.center'), null, { timeout: 8000 });
     let guard = 0;
     while (!(await page.locator('#tour-pop.done').count()) && guard++ < 12) {
-      await page.locator('#tour-pop [data-tp=next]').click(); await sleep(150);
+      await ck('#tour-pop [data-tp=next]', 'click3'); await sleep(150);
       if (!(await page.locator('#tour-pop.done').count())) {
         const ok = await page.evaluate(() => { const s = document.querySelector('#tour-spot'), r = s.getBoundingClientRect(), p = document.querySelector('#tour-pop').getBoundingClientRect(); return !s.hidden && r.width > 20 && r.height > 20 && p.top >= 0 && p.bottom <= innerHeight + 1 && p.left >= 0 && p.right <= innerWidth + 1; });
         if (!ok) throw new Error('step ' + guard + ': spotlight hidden or bubble off screen');
       }
     }
     if (LANG === 'en' && AR.test(await page.locator('#tour-pop').textContent())) throw new Error('Arabic text in tour bubble (en)');
-    await page.locator('#tour-pop [data-tp=next]').click(); await sleep(400);
+    await ck('#tour-pop [data-tp=next]', 'click4'); await sleep(400);
     if (await page.locator('#tour-pop').count()) throw new Error('tour bubble still open after Finish');
     const st = await api('GET', '/api/me/prefs/tours'); if (!(st.data && st.data.done && st.data.done.out)) throw new Error('OUT tour not saved as done: ' + JSON.stringify(st));
-    await page.locator('#tour-btn').click(); await page.locator('#tour-menu [data-tour=oils]').click(); await page.locator('#tour-pop').waitFor({ timeout: 8000 });
+    await ck('#tour-btn', 'click5'); await ck('#tour-menu [data-tour=oils]', 'click6'); await page.locator('#tour-pop').waitFor({ timeout: 8000 });
     await page.keyboard.press('Escape'); await sleep(200); if (await page.locator('#tour-pop, #tour-spot').count()) throw new Error('Escape did not close the tour');
-    await page.locator('#tour-btn').click(); await page.locator('#tour-menu [data-tour=pr]').click(); await page.locator('#tour-pop.center').waitFor({ timeout: 8000 });
-    for (let i = 0; i < 3; i++) { await page.locator('#tour-pop [data-tp=next]').click(); await sleep(250); }
+    await ck('#tour-btn', 'click7'); await ck('#tour-menu [data-tour=pr]', 'click8'); await page.locator('#tour-pop.center').waitFor({ timeout: 8000 });
+    for (let i = 0; i < 3; i++) { await ck('#tour-pop [data-tp=next]', 'click9'); await sleep(250); }
     await page.waitForFunction(() => /^#\/prs\/\d+$/.test(location.hash) || !document.querySelector('#tour-pop'), null, { timeout: 8000 }); await settled(); await sleep(300);
     if (/^#\/prs\/\d+$/.test(await page.evaluate(() => location.hash))) { if (!(await page.locator('#tour-pop').count())) throw new Error('PR tour lost after opening the request'); }
     await page.evaluate(() => tourEnd(false));
@@ -594,12 +595,41 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
     const c3 = await browser.newContext({ viewport: { width: 1280, height: 800 } }); await c3.addInitScript(l => localStorage.setItem('wms_lang', l), LANG);
     const p3 = await c3.newPage(); p3.on('pageerror', e => R.errors.push('tour :: ' + e.message));
     const login3 = async () => { await p3.goto(BASE + '/'); await p3.locator('#lu').fill('store'); await p3.locator('#lp').fill('store123'); await p3.locator('#login-f button[type=submit]').click(); await p3.waitForSelector('#tour-btn', { timeout: 10000 }); };
-    await login3(); await p3.locator('#tour-welcome').waitFor({ timeout: 5000 });
-    await p3.locator('#tw-later').click(); await p3.reload(); await p3.waitForSelector('#tour-btn', { timeout: 10000 }); await sleep(1200);
+    const noShift = () => p3.evaluate(() => { const x = document.querySelector('.rd-shift'); if (x) x.remove(); });
+    await login3(); await sleep(800); await noShift(); await p3.locator('#tour-welcome').waitFor({ timeout: 5000 });
+    await p3.locator('#tw-later').click(); await p3.reload(); await p3.waitForSelector('#tour-btn', { timeout: 10000 }); await sleep(1200); await noShift();
     if (await p3.locator('#tour-welcome').count()) throw new Error('welcome shown twice');
     if (await p3.locator('#tour-menu [data-tour]').count()) throw new Error('menu open by itself');
     await p3.locator('#tour-btn').click(); const n3 = await p3.locator('#tour-menu .tm-it').count(); if (n3 !== 1) throw new Error('storekeeper should see only the OUT tour, got ' + n3);
     await c3.close();
+  });
+
+  await step('training copy (mode = training): role tiles, yellow bar, tour welcome, reset by admin only', async () => {
+    const TP = PORT + 50, TB = 'http://127.0.0.1:' + TP, tdata = fs.mkdtempSync(path.join(os.tmpdir(), 'wms_tr_'));
+    const tsrv = spawn('python3', ['/home/claude/wms/server.py', '--no-browser'], { env: Object.assign({}, process.env, { WMS_DATA: tdata, WMS_PORT: String(TP), WMS_HOST: '127.0.0.1', WMS_MODE: 'training' }), stdio: 'ignore' });
+    try {
+      for (let i = 0; i < 80; i++) { try { if ((await fetch(TB + '/api/status')).ok) break; } catch (e) { } await sleep(250); }
+      const ac = await browser.newContext({ viewport: { width: 1280, height: 800 } }); await ac.addInitScript(l => localStorage.setItem('wms_lang', l), LANG);
+      const su = await ac.request.post(TB + '/api/setup', { data: { full_name: 'Trainer', username: 'trainer', password: 'trainer12345', company_name: 'شركة أركان', company_name_en: 'ARKAN' } });
+      if (!su.ok()) throw new Error('training setup failed: ' + su.status());
+      const pg = await ac.newPage(); pg.on('pageerror', e => R.errors.push('training :: ' + e.message));
+      await pg.goto(TB + '/'); await pg.waitForSelector('#tr-reset', { timeout: 10000 });          // المدير (من الإعداد) يرى زر إعادة الضبط
+      const t1 = await browser.newContext({ viewport: { width: 1280, height: 800 } }); await t1.addInitScript(l => localStorage.setItem('wms_lang', l), LANG);
+      const p1 = await t1.newPage(); p1.on('pageerror', e => R.errors.push('training :: ' + e.message));
+      await p1.goto(TB + '/'); await p1.waitForSelector('.tr-role', { timeout: 10000 });
+      const n = await p1.locator('.tr-role').count(); if (n !== 3) throw new Error('expected 3 role tiles, got ' + n);
+      if (!(await p1.locator('.training-bar.fixed').count())) throw new Error('no training bar on login');
+      if (!(await p1.locator('#login-f').evaluate(f => f.hidden))) throw new Error('password form should be hidden behind «another account»');
+      if (LANG === 'en' && /[؀-ۿ]/.test(await p1.locator('.tr-login').textContent() + await p1.locator('.training-bar').textContent())) throw new Error('Arabic text on training login (en)');
+      await p1.locator('.tr-role[data-role=storekeeper]').click(); await p1.waitForSelector('#topbar .training-bar', { timeout: 10000 });
+      if (await p1.locator('#tr-reset').count()) throw new Error('trainee must not see the reset button');
+      await p1.locator('#tour-welcome').waitFor({ timeout: 6000 });
+      const me = await (await t1.request.get(TB + '/api/me')).json(); if (me.user.username !== 'store.t') throw new Error('logged in as ' + me.user.username);
+      const rs = await t1.request.post(TB + '/api/training/reset'); if (rs.status() !== 403) throw new Error('trainee reset allowed: ' + rs.status());
+      const ra = await ac.request.post(TB + '/api/training/reset'); if (!ra.ok()) throw new Error('admin reset failed: ' + ra.status());
+      const after = await t1.request.get(TB + '/api/me'); if (after.status() !== 401) throw new Error('sessions should end after reset: ' + after.status());
+      await ac.close(); await t1.close();
+    } finally { tsrv.kill(); }
   });
 
   // ---------- monitoring device (non-localhost IP) with storekeeper

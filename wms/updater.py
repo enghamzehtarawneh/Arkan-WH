@@ -13,6 +13,8 @@ What it does, in order:
   5. Keeps the current program as _previous/ArkanWarehouse-vX.Y.Z.zip (to go back later if needed).
   6. Replaces the program files. The data folder and config.ini are NEVER touched.
   7. A failure while replacing puts the previous program back automatically.
+  8. The training copy next to the system (folder <system folder>-Training, mode = training) can be
+     updated with the same file right after (asked here; an option on the Settings page).
 The database upgrades itself (new fields only, nothing removed) when the new version starts.
 """
 import configparser
@@ -29,7 +31,13 @@ import time
 import urllib.request
 import zipfile
 
-BASE = os.path.dirname(os.path.abspath(__file__))
+def _arg(name):
+    a = sys.argv
+    return a[a.index(name) + 1] if name in a and a.index(name) + 1 < len(a) else ''
+
+
+# --base: update another installation folder with THIS (newest) updater — used for the training copy
+BASE = os.path.abspath(_arg('--base') or os.path.dirname(os.path.abspath(__file__)))
 PREV_DIR = os.path.join(BASE, '_previous')
 TMP_DIR = os.path.join(BASE, '_update_tmp')
 NEVER_TOUCH = {'data', 'config.ini', '_previous', '_update_tmp'}
@@ -37,11 +45,7 @@ REQUIRED = ('server.py', 'app/config.py', 'app/web.py', 'app/db.py', 'static/ind
 ZIP_PREFIX = 'arkanwarehouse'          # update zips looked for in Downloads
 KEEP_ZIPS = 4                          # program versions kept in _previous (as zips)
 IS_WIN = os.name == 'nt'
-
-
-def _arg(name):
-    a = sys.argv
-    return a[a.index(name) + 1] if name in a and a.index(name) + 1 < len(a) else ''
+TRAINING_SUFFIX = '-Training'          # the training copy: a full separate copy in a sibling folder
 
 
 FROM_SERVER = '--from-server' in sys.argv  # started by the system itself (Settings > System update): no questions
@@ -49,6 +53,8 @@ ZIP_ARG = _arg('--zip')                    # the exact update file (only with --
 STATUS_PATH = _arg('--status')             # JSON progress file the system shows after it restarts
 CLOSE_PID = _arg('--close-pid')            # Windows console mode: the START-Windows window to close before replacing files
 AUTO_YES = '--yes' in sys.argv or FROM_SERVER
+WITH_TRAINING = '--with-training' in sys.argv   # Settings option: also update the training copy after the system
+RESTART = '--restart' in sys.argv               # start the system again when done (training copy run)
 SELF_TASK = 'ARKAN WMS Update'             # one-shot task the system creates to run this updater as SYSTEM (service mode)
 
 
@@ -145,12 +151,30 @@ def current_version():
         return '0'
 
 
-def server_addr():
+def read_ini(base=None):
     ini = configparser.ConfigParser()
     try:
-        ini.read(os.path.join(BASE, 'config.ini'), encoding='utf-8-sig')
+        ini.read(os.path.join(base or BASE, 'config.ini'), encoding='utf-8-sig')
     except Exception:
         pass
+    return ini
+
+
+def is_training(base=None):
+    return read_ini(base).get('server', 'mode', fallback='').strip().lower() == 'training'
+
+
+def training_dir(base=None):
+    """The training copy of this system ('' if none): <folder>-Training with mode = training in its config.ini"""
+    base = os.path.abspath(base or BASE)
+    if is_training(base):
+        return ''
+    t = base.rstrip('\\/') + TRAINING_SUFFIX
+    return t if os.path.isfile(os.path.join(t, 'server.py')) and is_training(t) else ''
+
+
+def server_addr():
+    ini = read_ini()
     host = (os.environ.get('WMS_HOST') or ini.get('server', 'host', fallback='0.0.0.0')).strip()
     try:
         port = int(os.environ.get('WMS_PORT') or ini.get('server', 'port', fallback='8080'))
@@ -229,11 +253,12 @@ def stop_system(addr):
     return False
 
 
-TASK = 'ARKAN WMS'          # created by the Windows setup wizard (runs the server as SYSTEM at start-up)
+# created by the Windows setup wizard (runs the server as SYSTEM at start-up); the training copy has its own
+TASK = 'ARKAN WMS Training' if is_training() else 'ARKAN WMS'
 
 
 def task_exists():
-    return IS_WIN and 'ARKAN WMS' in run_text(['schtasks', '/Query', '/TN', TASK])
+    return IS_WIN and TASK in run_text(['schtasks', '/Query', '/TN', TASK])
 
 
 def task_end():
@@ -599,7 +624,36 @@ def main():
     say('  Developer: log in and approve the new program files')
     say('  (Settings > Program files fingerprint > Approve current files).')
     say('=' * 64)
+    global KEPT_ZIP
+    KEPT_ZIP = keep if os.path.isfile(keep) else info['path']
     return 0
+
+
+KEPT_ZIP = ''                          # the update file after a successful update (in _previous) — reused for the training copy
+
+
+def update_training(zip_path):
+    """Same update for the training copy, with this (new) updater: stops it, backs up its demo data, replaces, restarts.
+    Returns (state, message): state = done / skipped / failed / none."""
+    tdir = training_dir()
+    if not tdir or not zip_path or not os.path.isfile(zip_path):
+        return 'none', ''
+    say('')
+    say('  Updating the training copy: %s' % tdir)
+    try:
+        env = {k: v for k, v in os.environ.items() if k not in ('WMS_PORT', 'WMS_HOST', 'WMS_DATA', 'WMS_MODE')}   # its own config.ini
+        p = subprocess.run([sys.executable, os.path.abspath(__file__), '--base', tdir, '--zip', zip_path, '--yes', '--restart'],
+                           cwd=tdir, env=env, capture_output=True, text=True, errors='replace', timeout=900)
+    except Exception as e:
+        return 'failed', str(e)
+    out = (p.stdout or '') + (p.stderr or '')
+    for line in out.strip().splitlines()[-6:]:
+        say('    ' + line)
+    if p.returncode == 0:
+        return 'done', ''
+    if p.returncode == 2:
+        return 'skipped', 'already up to date'
+    return 'failed', out.strip().splitlines()[-1][-300:] if out.strip() else 'code %d' % p.returncode
 
 
 def finish_from_server(code, error):
@@ -611,7 +665,11 @@ def finish_from_server(code, error):
         wait_port(addr, True, 60)
     write_status(state='done' if code == 0 else 'failed', step='', version_now=current_version(), message=error or '',
                  running=port_busy(addr))
-    if IS_WIN:
+    if FROM_SERVER and code == 0 and WITH_TRAINING:
+        write_status(training='running')
+        st, msg = update_training(KEPT_ZIP)
+        write_status(training=st, training_message=msg)
+    if IS_WIN and FROM_SERVER:
         run_text(['schtasks', '/Delete', '/TN', SELF_TASK, '/F'])
 
 
@@ -631,6 +689,8 @@ if __name__ == '__main__':
         err = '%s: %s' % (e.__class__.__name__, e)
         say('\n  ERROR: %s' % err)
         code = 1
-    if FROM_SERVER:
+    if FROM_SERVER or RESTART:
         finish_from_server(code, err)
+    elif code == 0 and training_dir() and ask('\n  Also update the training copy (%s)?' % training_dir(), default=True):
+        update_training(KEPT_ZIP)
     sys.exit(code)

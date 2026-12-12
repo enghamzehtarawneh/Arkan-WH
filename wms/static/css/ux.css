@@ -552,4 +552,18 @@ body.ux-edit .ux-wtools button { min-height: 26px; padding: 0 8px; border-radius
 .tour-welcome .tw-ft { display: flex; gap: 8px; justify-content: center; margin-bottom: 10px; flex-wrap: wrap; }
 
 body.tour-on #eid-greet, body:has(#tour-welcome) #eid-greet { display: none !important; }  /* تحية عيد لا تغطي الجولة */
-@media print { .tour-btn, .tour-pop, #tour-spot, #tour-shade, .tour-menu, .tour-welcome { display: none !important; } }
+/* ================================================ نسخة التدريب (mode = training) */
+.training-bar { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; padding: 6px 12px; background: var(--machine); color: var(--machine-ink); font-weight: 600; font-size: var(--fs-sm); border-bottom: 4px solid transparent; border-image: var(--hazard) 4; }
+.training-bar span { display: inline-flex; gap: 6px; align-items: center; }
+.training-bar.fixed { position: fixed; top: 0; left: 0; right: 0; z-index: 50; }
+body.is-training #auth { padding-top: 64px; }
+.tr-login { text-align: center; padding-top: 12px; border-top: 6px solid transparent; border-image: var(--hazard) 6; }
+.tr-login h2 { margin: 8px 0 4px; color: var(--brand); }
+.tr-login p { margin: 0 0 14px; line-height: 1.7; color: var(--ink-2); }
+.tr-roles { display: grid; gap: 10px; margin-bottom: 12px; }
+.tr-role { display: grid; grid-template-columns: 48px 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: start; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--card); cursor: pointer; font: inherit; color: var(--ink); min-height: 0; }
+.tr-role:hover, .tr-role:focus-visible { border-color: var(--machine-dk); box-shadow: 0 0 0 3px var(--machine-soft); outline: none; }
+.tr-role .tr-ic { grid-row: span 2; width: 48px; height: 48px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; }
+.tr-role b { font-size: var(--fs-lg); }
+.tr-role small { color: var(--muted); }
+@media print { .training-bar, .tour-btn, .tour-pop, #tour-spot, #tour-shade, .tour-menu, .tour-welcome { display: none !important; } }

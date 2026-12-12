@@ -34,7 +34,17 @@ def status():
             st = json.load(f)
     except (OSError, ValueError):
         st = {}
-    return {'current': config.VERSION, 'last': st or None, 'service': _service()}
+    return {'current': config.VERSION, 'last': st or None, 'service': _service(), 'training_copy': training_copy()}
+
+
+def training_copy():
+    """مجلد نسخة التدريب بجانب هذا النظام ('' إن لم توجد، أو إن كان هذا النظام نفسه نسخة التدريب)"""
+    if config.TRAINING:
+        return ''
+    try:
+        return _updater().training_dir(config.BASE_DIR) or ''
+    except Exception:
+        return ''
 
 
 def _updater():
@@ -113,20 +123,22 @@ def _console_pid():
         return ''
 
 
-def command(zip_path):
+def command(zip_path, with_training=False):
     py = sys.executable
     if IS_WIN and py.lower().endswith('pythonw.exe'):
         py = py[:-5] + '.exe'
     cmd = [py, os.path.join(config.BASE_DIR, 'updater.py'), '--from-server', '--zip', zip_path, '--status', status_path()]
+    if with_training:
+        cmd.append('--with-training')
     pid = _console_pid()
     if pid:
         cmd += ['--close-pid', pid]
     return cmd
 
 
-def launch(zip_path):
+def launch(zip_path, with_training=False):
     """يشغّل برنامج التحديث في عملية مستقلة عن الخادم (فلا يتوقف بتوقف الخادم)"""
-    cmd = command(zip_path)
+    cmd = command(zip_path, with_training)
     log = os.path.join(config.DATA_DIR, LOG_NAME)
     if IS_WIN and _service():
         # الخادم يعمل كمهمة SYSTEM: مهمة منفصلة لمرة واحدة، خارج شجرة عمليات الخادم
@@ -163,7 +175,7 @@ def stop_server():
     os._exit(0)
 
 
-def start(raw, user_name=''):
+def start(raw, user_name='', with_training=True):
     st = status().get('last') or {}
     if st.get('state') == 'running' and time.time() - _age(st) < 600:
         raise AppError('يوجد تحديث قيد التنفيذ الآن. انتظر دقيقة ثم حدّث الصفحة.')
@@ -175,7 +187,7 @@ def start(raw, user_name=''):
                    'started': time.strftime('%Y-%m-%d %H:%M:%S'), 'updated': time.strftime('%Y-%m-%d %H:%M:%S'), 'message': ''},
                   f, ensure_ascii=False)
     try:
-        launch(dest)
+        launch(dest, bool(with_training and training_copy()))
     except Exception as e:
         try:
             os.remove(dest)

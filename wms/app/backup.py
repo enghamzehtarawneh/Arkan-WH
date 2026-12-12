@@ -43,6 +43,8 @@ def _settings():
 
 
 def extra_dir(settings=None):
+    if config.TRAINING:          # نسخة التدريب لا تنسخ إلى المجلد الإضافي أو الأرشيف أبداً
+        return ''
     s = settings if settings is not None else _settings()
     return (s.get('backup_dir_extra') or '').strip()
 

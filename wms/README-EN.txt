@@ -1,5 +1,5 @@
 ﻿Project Warehouse Management System — ARKAN for Contracting Construction & Mining Work L.T.D
-Version 1.0.0-20261212
+Version 1.0.0-20261212.2
 
 FEATURES
 - Top menu: Home, Warehouse, Repairs, Purchasing, Vouchers, Cost centers, Reports, Settings.
@@ -109,3 +109,5 @@ Windows setup wizard (Inno Setup): main/standby role, data folder off the Window
 Signed releases: deleted/modified program files restored automatically; unsigned updates refused. Warning when data is on the Windows disk.
 
 Phone app (PWA) and weak connectivity: the app shell (~250 KB gzipped) is cached on the phone and updates itself with each build; no balances or costs are ever stored on the phone. When the server is unreachable a red "Not connected" bar appears and retries every 10 seconds; nothing is saved while offline. Installing as an app needs https: Tailscale off-site, or on-site use mkcert (mkcert -install; mkcert -cert-file cert.pem -key-file key.pem <main IP> <standby IP> localhost), set ssl_cert/ssl_key in config.ini, and install only rootCA.pem on phones as a CA certificate (never copy rootCA-key.pem). Then Chrome menu → Install app, or Safari Share → Add to Home Screen.
+
+Standalone training copy: the Windows setup wizard installs it next to the system (option on by default): a separate program folder named like the system folder + "-Training", with its own database, settings and service (config.ini: mode = training, port = system port + 1, usually 8081), and an "ARKAN Training System" desktop shortcut. It never touches the real system. Without the setup wizard (zip), run make-training-copy.bat once, then START-Windows.bat inside the new folder. The first-time setup loads the demo data and three training accounts. Trainees open http://<computer IP>:8081 and click their role card (storekeeper, mechanical engineer, maintenance manager) with no password, and their guided tour starts. A yellow bar marks every page. The administrator sees "Reset data" (restores the demo data and signs everyone out). The training copy sends no phone alerts, never works with a standby computer and never copies to the extra backup folder or archive. When you update the system (Settings > System update), keep "Also update the training copy with the same file" ticked: the training copy is updated right after the system. UPDATE-Windows.bat asks the same question.
