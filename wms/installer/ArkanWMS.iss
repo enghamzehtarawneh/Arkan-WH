@@ -99,6 +99,27 @@ begin
   if Result = '' then Result := '8080';
 end;
 
+// True when another program already listens on this TCP port (checked before installing, so the service can start).
+function PortInUse(P: Integer): Boolean;
+var
+  Code: Integer;
+begin
+  Result := False;
+  if Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -Command "if (Get-NetTCPConnection -State Listen -LocalPort ' +
+      IntToStr(P) + ' -ErrorAction SilentlyContinue) { exit 7 } else { exit 0 }"', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Result := (Code = 7);
+end;
+
+// Free space (MB) on the drive of a folder that may not exist yet; -1 when unknown.
+function FreeMB(Dir: String): Int64;
+var
+  Free, Total: Int64;
+begin
+  Result := -1;
+  if GetSpaceOnDisk64(AddBackslash(ExtractFileDrive(Dir)), Free, Total) then
+    Result := Free div (1024 * 1024);
+end;
+
 procedure InitializeWizard();
 begin
   RolePage := CreateInputOptionPage(wpSelectDir,
@@ -196,27 +217,6 @@ begin
       Result := False;
     end;
   end;
-end;
-
-// True when another program already listens on this TCP port (checked before installing, so the service can start).
-function PortInUse(P: Integer): Boolean;
-var
-  Code: Integer;
-begin
-  Result := False;
-  if Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -Command "if (Get-NetTCPConnection -State Listen -LocalPort ' +
-      IntToStr(P) + ' -ErrorAction SilentlyContinue) { exit 7 } else { exit 0 }"', '', SW_HIDE, ewWaitUntilTerminated, Code) then
-    Result := (Code = 7);
-end;
-
-// Free space (MB) on the drive of a folder that may not exist yet; -1 when unknown.
-function FreeMB(Dir: String): Int64;
-var
-  Free, Total: Int64;
-begin
-  Result := -1;
-  if GetSpaceOnDisk64(AddBackslash(ExtractFileDrive(Dir)), Free, Total) then
-    Result := Free div (1024 * 1024);
 end;
 
 function JsonEsc(S: String): String;
