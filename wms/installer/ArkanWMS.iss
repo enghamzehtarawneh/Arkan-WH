@@ -26,20 +26,29 @@ OutputBaseFilename=ArkanWMS-Setup-{#AppVer}{#OutSuffix}
 UninstallDisplayName=ARKAN Warehouse & Maintenance System
 CloseApplications=no
 
+[Tasks]
+Name: "training"; Description: "Install the TRAINING copy next to the system (separate program folder, demo data, port + 1)  |  نسخة التدريب"; Check: TrainingAllowed
+
 [Files]
 Source: "build\ArkanWarehouse\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "config.ini,data\*,installer\*,_previous\*,*.zip"
 Source: "build\python\*"; DestDir: "{app}\python"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "install-service.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
 Source: "uninstall-service.ps1"; DestDir: "{app}\installer"; Flags: ignoreversion
+; the training copy: a full separate copy of the program (own config.ini, data, port and service)
+Source: "build\ArkanWarehouse\*"; DestDir: "{code:TrainDir}"; Tasks: training; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "config.ini,data\*,installer\*,_previous\*,*.zip"
+Source: "build\python\*"; DestDir: "{code:TrainDir}\python"; Tasks: training; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [INI]
 Filename: "{app}\Open ARKAN System.url"; Section: "InternetShortcut"; Key: "URL"; String: "http://localhost:{code:GetPort}"
+Filename: "{code:TrainDir}\Open ARKAN Training.url"; Section: "InternetShortcut"; Key: "URL"; String: "http://localhost:{code:GetTrainPort}"; Tasks: training
 
 [Icons]
 Name: "{commondesktop}\ARKAN Warehouse System"; Filename: "{app}\Open ARKAN System.url"
 Name: "{group}\ARKAN Warehouse System"; Filename: "{app}\Open ARKAN System.url"
 Name: "{group}\Update the system (put the new zip in the program folder first)"; Filename: "{app}\UPDATE-Windows.bat"; WorkingDir: "{app}"
 Name: "{group}\Network addresses"; Filename: "{app}\install-info.txt"
+Name: "{commondesktop}\ARKAN Training System"; Filename: "{code:TrainDir}\Open ARKAN Training.url"; Tasks: training
+Name: "{group}\ARKAN Training System"; Filename: "{code:TrainDir}\Open ARKAN Training.url"; Tasks: training
 
 [Run]
 Filename: "{app}\Open ARKAN System.url"; Description: "Open the system now"; Flags: shellexec postinstall nowait skipifsilent
@@ -118,6 +127,41 @@ begin
   Result := -1;
   if GetSpaceOnDisk64(AddBackslash(ExtractFileDrive(Dir)), Free, Total) then
     Result := Free div (1024 * 1024);
+function TrainDir(Param: String): String;
+begin
+  // a sibling folder: <program folder>-Training (the updater finds it by this name)
+  Result := RemoveBackslash(WizardDirValue()) + '-Training';
+end;
+
+function TrainIni(): String;
+begin
+  Result := AddBackslash(TrainDir('')) + 'config.ini';
+end;
+
+function GetTrainPort(Param: String): String;
+begin
+  if FileExists(TrainIni()) then
+    Result := Trim(GetIniString('server', 'port', '', TrainIni()))
+  else
+    Result := '';
+  if Result = '' then Result := IntToStr(StrToIntDef(GetPort(''), 8080) + 1);
+end;
+
+function TrainingAllowed(): Boolean;
+var
+  DataDir: String;
+  J: AnsiString;
+begin
+  // not on a standby server (it only mirrors the main server)
+  if not IsUpgrade() then
+  begin
+    Result := (RolePage = nil) or (RolePage.SelectedValueIndex = 0);
+    Exit;
+  end;
+  Result := True;
+  DataDir := GetIniString('server', 'data_dir', AddBackslash(WizardDirValue()) + 'data', IniPath());
+  if LoadStringFromFile(AddBackslash(DataDir) + 'replica.json', J) and (Pos('standby', J) > 0) then
+    Result := False;
 end;
 
 procedure InitializeWizard();
@@ -207,6 +251,14 @@ begin
         'Choose another port (for example 8090), or close that program first.' + #13#10#13#10 +
         'المنفذ ' + IntToStr(P) + ' مستخدم من برنامج آخر. اختر منفذاً آخر (مثلاً 8090).', mbError, MB_OK);
       Result := False;
+    end
+    else if TrainingAllowed() and PortInUse(P + 1) then
+    begin
+      // the training copy (offered on the next pages) uses port + 1
+      Result := MsgBox('Port ' + IntToStr(P + 1) + ' (used by the TRAINING copy = port + 1) is already used by another program.' + #13#10 +
+        'Choose another port for the system (for example 8090), or untick the training copy on the next page.' + #13#10#13#10 +
+        'المنفذ ' + IntToStr(P + 1) + ' (منفذ نسخة التدريب) مستخدم من برنامج آخر.' + #13#10#13#10 + 'Continue anyway?',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
     end;
   end;
   if CurPageID = StandbyPage.ID then
@@ -267,6 +319,28 @@ begin
     if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
       SuppressibleMsgBox('The program was installed, but the service did not start (code ' + IntToStr(Code) + ').' + #13#10 +
         'See ' + ExpandConstant('{app}\install-info.txt') + ' and the data folder error.log.', mbError, MB_OK, IDOK);
+    if WizardIsTaskSelected('training') then
+    begin
+      Port := GetTrainPort('');
+      if not FileExists(TrainIni()) then
+      begin
+        SetArrayLength(Lines, 7);
+        Lines[0] := '; ARKAN Warehouse System - TRAINING COPY (demo data, separate from the real system)';
+        Lines[1] := '[server]';
+        Lines[2] := 'mode = training';
+        Lines[3] := 'host = 0.0.0.0';
+        Lines[4] := 'port = ' + Port;
+        Lines[5] := 'open_browser = no';
+        Lines[6] := 'data_dir =';
+        SaveStringsToUTF8File(TrainIni(), Lines, False);
+      end;
+      Params := '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\installer\install-service.ps1') + '" -App "' +
+        TrainDir('') + '" -Data "' + AddBackslash(TrainDir('')) + 'data" -Port ' + Port + ' -Task "ARKAN WMS Training"';
+      WizardForm.StatusLabel.Caption := 'Starting the training copy ...';
+      if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+        SuppressibleMsgBox('The training copy was installed, but it did not start (code ' + IntToStr(Code) + ').' + #13#10 +
+          'See ' + AddBackslash(TrainDir('')) + 'install-info.txt.', mbError, MB_OK, IDOK);
+    end;
   end;
 end;
 
@@ -274,5 +348,6 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
     // Suppressible: a silent uninstall (/VERYSILENT /SUPPRESSMSGBOXES) must not wait for a click
-    SuppressibleMsgBox('The program was removed. Your DATA FOLDER (database, attachments, backups) was kept and was NOT deleted.', mbInformation, MB_OK, IDOK);
+    SuppressibleMsgBox('The program was removed. Your DATA FOLDER (database, attachments, backups) was kept and was NOT deleted.' + #13#10 +
+      'The training copy program was removed too; its demo data folder was kept.', mbInformation, MB_OK, IDOK);
 end;

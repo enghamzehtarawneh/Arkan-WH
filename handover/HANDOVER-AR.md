@@ -363,3 +363,22 @@
 - CSS: كتلة `.tour-*` في آخر `ux.css`. `body.tour-on` يخفي تحية عيد (`#eid-greet`) أثناء الجولة والترحيب.
 - الاختبارات: `test_ux` (حالة الجولات لكل مستخدم)، وخطوة في `uitest.js` (القائمة حسب الصلاحية، جولة OUT كاملة تُحفظ، Escape، جولة PR تفتح طلباً، الترحيب مرة واحدة). uitest صار 126.
 - **التالي (غير منفّذ):** وضع التدريب بقاعدة منفصلة، ثم باقي الجولات (إدخال، إرجاع، نقطة زيوت، طلب شراء، جرد، عهدة…).
+
+## 23) بناء 1.0.0-20261212.2 — نسخة التدريب المستقلة (2026-12-12)
+- **القرار:** اقترح حمزة «نسخة من البرنامج مستقلة demo ولها قواعد منفصلة وكلشي منفصل» واعتمدها («نعم اعتمد»). حلّت محل تصميم «الخادم الثاني على 8081 داخل النظام نفسه» (معاينة `project-files/previews/training-mode/`، لم يُنفَّذ).
+- ثم طلب (2026-12-12): «عند تنزيل البرنامج ينزل النظام كامل مستقل وبجانبه النظام التجريبي»، واختار «نسخ منفصلة + تعديل خيارات التحديث» (بدل ملفات برنامج مشتركة).
+- المكان: مجلد شقيق باسم مجلد النظام + `-Training` (Setup: `ArkanWMS-Training`؛ zip: `ArkanWarehouse-Training`)، config.ini فيه `mode = training` والمنفذ = منفذ النظام + 1. `updater.training_dir()` يجده بهذا الاسم.
+- Setup (`ArkanWMS.iss`): مهمة `training` (مفعّلة، `TrainingAllowed` يمنعها على الجهاز الاحتياطي) تنسخ البرنامج وPython مرة ثانية إلى `{code:TrainDir}`، تكتب config.ini إن لم يوجد، وتسجّل خدمة `ARKAN WMS Training` عبر `install-service.ps1 -Task`. اختصار «ARKAN Training System». `uninstall-service.ps1` يحذف المهمتين. **لم يُجرَّب Inno Setup هنا (لا ويندوز)**: جرّبه عند بناء Setup.
+- zip: `make-training-copy.bat` (robocopy بدون data/config.ini، المنفذ = منفذ النظام + 1). يمكن أيضاً `WMS_MODE=training`.
+- التحديث: `updater.py --base <مجلد>` يحدّث مجلداً آخر بنفس (أحدث) برنامج التحديث؛ `TASK` يُحسب من mode. بعد نجاح تحديث النظام: `--with-training` (من الإعدادات، خيار «تحديث نسخة التدريب أيضاً» مفعّل افتراضياً) أو سؤال في UPDATE-Windows.bat ← `update_training(KEPT_ZIP)` يشغّل `--base <training> --zip <الملف في _previous> --yes --restart` بلا متغيرات WMS_* ويكتب `training`/`training_message` في update-status.json. `selfupdate.status()` يعيد `training_copy`. نسخة التدريب تقبل أيضاً رفع تحديث خاص بها.
+- اختبار: القسم 11 في `tools/test_updater.py` (تحديث ذاتي مع نسخة التدريب: الإصدار، config/data محفوظة، تعود للعمل على منفذها).
+- الكود: `config.MODE` و`config.TRAINING`. `app/training.py`:
+  - `ACCOUNTS`: store.t/mech.t/mgr.t (storekeeper/mech_engineer/maint_manager) بكلمة مرور عشوائية؛ الدخول من بطاقة الدور فقط.
+  - `r_setup` في التدريب يحمّل الـ demo وينشئ الحسابات ثم `save_base()` (نسخة `training-base.db` بلا جلسات).
+  - `POST /api/training/login` (عام، 404 خارج التدريب) و`POST /api/training/reset` (admin؛ SUPER فقط) يعيد القاعدة من `training-base.db` تحت `db.WRITE_LOCK` ويمسح المرفقات ويُخرج الجميع.
+  - `/api/status` يعيد `training` و`training_roles`.
+- المعطّل في التدريب: تنبيهات ntfy (`notify`)، الجهاز الاحتياطي (`replica.enable/join`، ولا يبدأ في server.py)، المجلد الإضافي للنسخ (`backup.extra_dir`)، تقييد الأجهزة.
+- الواجهة (`tour.js`، قسم training): شريط أصفر `#training-bar` (داخل #topbar بعد الدخول، ثابت في صفحة الدخول)، بطاقات الأدوار `.tr-login`، «دخول بحساب آخر» يُظهر النموذج العادي. الترحيب بالجولة ينتظر إغلاق ملاحظة الوردية (`.rd-shift`) أو أي نافذة.
+- `firewall-allow-LAN.bat` يستخدم اسم قاعدة مستقلاً عند `mode = training`.
+- الاختبارات: `tests/test_training.py` (6)، وخطوة «training copy» في `uitest.js` تشغّل خادماً ثانياً على PORT+50. uitest صار 127.
+- **معلّق:** قرار حمزة على «ونلغي الي عملناه على نسخة النظام نفسه» (المقترح: يبقى زر «؟» في النظام الحقيقي والترحيب في نسخة التدريب فقط)، ومصدر بيانات التدريب (الآن demo). التوقيع لكل البناءات معاً بعد الانتهاء.

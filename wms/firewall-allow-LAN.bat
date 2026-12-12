@@ -11,8 +11,10 @@ if errorlevel 1 (
 )
 set "PORT=8080"
 for /f "tokens=1,2 delims== " %%a in ('findstr /r /b /i /c:"port *=" config.ini 2^>nul') do set "PORT=%%b"
-netsh advfirewall firewall delete rule name="ARKAN Warehouse System" >nul 2>&1
-netsh advfirewall firewall add rule name="ARKAN Warehouse System" dir=in action=allow protocol=TCP localport=%PORT% remoteip=LocalSubnet profile=any
+set "RULE=ARKAN Warehouse System"
+findstr /r /b /i /c:"mode *= *training" config.ini >nul 2>&1 && set "RULE=ARKAN Warehouse System - Training"
+netsh advfirewall firewall delete rule name="%RULE%" >nul 2>&1
+netsh advfirewall firewall add rule name="%RULE%" dir=in action=allow protocol=TCP localport=%PORT% remoteip=LocalSubnet profile=any
 if errorlevel 1 (
   echo   Could not add the firewall rule.
 ) else (

@@ -227,8 +227,9 @@ function tourMenuEsc(e) { if (e.key === 'Escape') tourMenuClose(); }
 function tourMenuClose() { const m = $('#tour-menu'); if (m) m.remove(); document.removeEventListener('click', tourMenuOutside); document.removeEventListener('keydown', tourMenuEsc); }
 
 /* ---------------------------------------------------------------- الترحيب أول دخول (مرة واحدة لكل مستخدم) */
-async function tourWelcome() {
+async function tourWelcome(tries) {
   const mine = tourMain(); if (!mine) return;
+  if ($('.rd-shift') || $('#modals .overlay')) { if ((tries || 0) < 120) setTimeout(() => { if (App.user) tourWelcome((tries || 0) + 1); }, 1000); return; }   // بعد مذكرة الوردية أو أي نافذة مفتوحة
   const st = await tourState(); if (st.seen || $('#tour-welcome') || !App.user) return;
   await tourSave({ seen: 1 });
   const sh = document.createElement('div'); sh.id = 'tour-welcome'; sh.className = 'tour-welcome';
@@ -249,3 +250,44 @@ const _tourNav0 = navigate;   // مستمع hashchange في ux.js يستدعي n
 navigate = async function () { tourMenuClose(); await _tourNav0(); try { tourAfterNav(); } catch (e) { console.error('tour', e); } };
 const _tourLogout0 = logout;
 logout = async function () { tourEnd(false); tourMenuClose(); tourWelcomeClose(); Tour.st = null; const b = $('#tour-btn'); if (b) b.remove(); return _tourLogout0(); };
+
+/* ---------------------------------------------------------------- نسخة التدريب المستقلة (config.ini: mode = training) */
+const TRAIN_ROLES = { storekeeper: ['أمين المستودع', 'صرف وإدخال وإرجاع وجرد', 'box'], mech_engineer: ['مهندس الميكانيك', 'نموذج الزيوت والعدادات والصيانة', 'gear'], maint_manager: ['مدير الصيانة', 'اعتماد الطلبات والتقارير والكلف', 'chart'] };
+const isTraining = () => !!(App.status && App.status.training);
+function trainBar(inTop) {
+  let b = $('#training-bar'); if (b) b.remove();
+  b = document.createElement('div'); b.id = 'training-bar'; b.className = 'training-bar' + (inTop ? '' : ' fixed');
+  b.innerHTML = '<span>' + icon('help', 16) + esc(T('نسخة التدريب: بيانات تجريبية، لا شيء هنا يمسّ المستودع الحقيقي')) + '</span>' +
+    (inTop && App.user && ['developer', 'admin'].includes(App.user.role) ? '<button type="button" class="btn sm" id="tr-reset">' + esc(T('إعادة ضبط البيانات')) + '</button>' : '');
+  if (inTop) $('#topbar').appendChild(b); else document.body.prepend(b);
+  const r = $('#tr-reset');
+  if (r) r.onclick = async () => {
+    if (!await confirmBox(T('إعادة الضبط تمسح كل ما أدخله المتدرّبون وتعيد البيانات التجريبية كما كانت، وتُخرج الجميع. متابعة؟'), { danger: true })) return;
+    try { await POST('/api/training/reset'); location.hash = ''; location.reload(); } catch (e) { toastErr(e); }
+  };
+}
+const _tourLogin0 = showLogin;
+showLogin = function () {
+  _tourLogin0();
+  if (!isTraining()) return;
+  document.body.classList.add('is-training'); trainBar(false);
+  const roles = (App.status.training_roles || []).filter(r => TRAIN_ROLES[r.role]), f = $('#login-f');
+  if (!roles.length || !f) return;
+  const w = document.createElement('div'); w.className = 'tr-login';
+  w.innerHTML = '<h2>' + esc(T('نسخة التدريب')) + '</h2><p>' + esc(T('اختر دورك لتبدأ. كل ما تفعله هنا تجريبي ولا يمسّ المستودع الحقيقي.')) + '</p><div class="tr-roles">' +
+    roles.map(r => { const x = TRAIN_ROLES[r.role]; return '<button type="button" class="tr-role" data-role="' + esc(r.role) + '"><span class="tr-ic">' + icon(x[2], 24) + '</span><b>' + esc(T(x[0])) + '</b><small>' + esc(T(x[1])) + '</small></button>'; }).join('') +
+    '</div><a href="#" class="small" id="tr-other">' + esc(T('دخول بحساب آخر')) + '</a>';
+  f.before(w); f.hidden = true;
+  const fg = $('#forgot'); if (fg) fg.parentElement.hidden = true;
+  $('#tr-other').onclick = e => { e.preventDefault(); f.hidden = !f.hidden; if (fg) fg.parentElement.hidden = f.hidden; if (!f.hidden) $('#lu').focus(); };
+  $$('.tr-role', w).forEach(b => b.onclick = async () => {
+    try { await api('/api/training/login', { method: 'POST', body: { role: b.dataset.role }, noAuth: true }); App.justIn = true; await boot(); } catch (e) { $('#le').textContent = e.message; f.hidden = false; }
+  });
+};
+const _tourShell1 = buildShell;
+buildShell = function () {
+  _tourShell1();
+  if (!isTraining()) return;
+  const f = $('.training-bar.fixed'); if (f) f.remove();
+  document.body.classList.add('is-training'); trainBar(true);
+};
