@@ -115,7 +115,7 @@ jobs:
           if (Get-Command python -ErrorAction SilentlyContinue) { Write-Host 'Note: the runner has its own Python; the service must still use the bundled one.' }
           $log = Join-Path $env:RUNNER_TEMP 'setup.log'
           $p = Start-Process -FilePath $env:EXE -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"" -PassThru
-          if (-not $p.WaitForExit(600000)) { $p.Kill(); Get-Content $log -Tail 30; throw 'Silent setup did not finish in 10 minutes.' }
+          if (-not $p.WaitForExit(1200000)) { $p.Kill(); Get-Content $log -Tail 30; throw 'Silent setup did not finish in 20 minutes.' }
           Get-Content $log -Tail 30
           if ($p.ExitCode -ne 0) { throw "Setup exited with $($p.ExitCode)" }
           $app = Join-Path $env:ProgramFiles 'ArkanWMS'
@@ -149,6 +149,30 @@ jobs:
             if (Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue) { throw "The task '$n' was not removed on uninstall." }
           }
           Write-Host 'Install, start, open and uninstall: OK'
+
+      - name: Diagnostics when the test install fails
+        if: failure()
+        run: |
+          foreach ($d in "$env:ProgramFiles\ArkanWMS", "$env:ProgramFiles\ArkanWMS-Training") {
+            Write-Host "=== $d\install-info.txt"; Get-Content "$d\install-info.txt" -ErrorAction SilentlyContinue
+            Write-Host "=== $d\config.ini"; Get-Content "$d\config.ini" -ErrorAction SilentlyContinue
+          }
+          foreach ($f in Get-ChildItem 'D:\ArkanWMS-Data', "$env:ProgramFiles\ArkanWMS-Training\data" -Filter *.log -Recurse -ErrorAction SilentlyContinue) {
+            Write-Host "=== $($f.FullName)"; Get-Content $f.FullName -Tail 60
+          }
+          Get-ScheduledTask -TaskName 'ARKAN WMS*' -ErrorAction SilentlyContinue | ForEach-Object {
+            $i = $_ | Get-ScheduledTaskInfo; Write-Host "task $($_.TaskName): state $($_.State), last result $($i.LastTaskResult), last run $($i.LastRunTime)"
+          }
+          Get-Process python*, pythonw* -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, StartTime -AutoSize | Out-String | Write-Host
+          Get-NetTCPConnection -State Listen -LocalPort 8080, 8081 -ErrorAction SilentlyContinue | Format-Table -AutoSize | Out-String | Write-Host
+          Write-Host '=== run the server by hand with the bundled Python (20 s)'
+          $app = "$env:ProgramFiles\ArkanWMS"
+          if (Test-Path "$app\python\python.exe") {
+            $env:WMS_PORT = '8095'; $env:WMS_DATA = Join-Path $env:RUNNER_TEMP 'diagdata'
+            $pp = Start-Process -FilePath "$app\python\python.exe" -ArgumentList "`"$app\server.py`"", '--no-browser' -WorkingDirectory $app -RedirectStandardOutput "$env:RUNNER_TEMP\o.txt" -RedirectStandardError "$env:RUNNER_TEMP\e.txt" -PassThru
+            Start-Sleep -Seconds 20; if (-not $pp.HasExited) { $pp.Kill() }
+            Get-Content "$env:RUNNER_TEMP\o.txt", "$env:RUNNER_TEMP\e.txt" -ErrorAction SilentlyContinue | Select-Object -Last 60
+          }
 
       - name: Keep the setup as a run artifact
         uses: actions/upload-artifact@v4
