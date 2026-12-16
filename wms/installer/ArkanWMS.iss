@@ -1,6 +1,6 @@
 ﻿; ARKAN Warehouse & Maintenance System - Windows setup wizard (Inno Setup 6.3 or newer)
 ; Build it with build-setup.bat (it prepares the files, then compiles this script).
-#define AppVer "1.0.0-20261216"
+#define AppVer "1.0.0-20261216.2"
 
 [Setup]
 AppId={{6F1A9C3E-2B4D-4E8F-9A71-3C5D7E9B1F20}

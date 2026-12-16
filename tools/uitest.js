@@ -579,7 +579,7 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
     if (await page.locator('#modals .overlay').count()) throw new Error('reservation prompt should not appear');
   });
 
-  await step('flow guided tours: menu by permission, full OUT tour saved as done, Escape, PR tour opens a request, welcome once', async () => {
+  await step('flow guided tours: menu by permission, full OUT tour saved as done, Escape, PR tour opens a request, no welcome in the real system', async () => {
     await nav('/dashboard'); await page.evaluate(() => { document.querySelector('#modals').innerHTML = ''; });
     const ck = async (sel, tag) => { try { await page.locator(sel).first().click({ timeout: 8000 }); } catch (e) { throw new Error(tag + ': ' + e.message.split('\n')[0]); } };
     const AR = /[؀-ۿ]/;
@@ -611,9 +611,8 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
     const p3 = await c3.newPage(); p3.on('pageerror', e => R.errors.push('tour :: ' + e.message));
     const login3 = async () => { await p3.goto(BASE + '/'); await p3.locator('#lu').fill('store'); await p3.locator('#lp').fill('store123'); await p3.locator('#login-f button[type=submit]').click(); await p3.waitForSelector('#tour-btn', { timeout: 10000 }); };
     const noShift = () => p3.evaluate(() => { const x = document.querySelector('.rd-shift'); if (x) x.remove(); });
-    await login3(); await sleep(800); await noShift(); await p3.locator('#tour-welcome').waitFor({ timeout: 5000 });
-    await p3.locator('#tw-later').click(); await p3.reload(); await p3.waitForSelector('#tour-btn', { timeout: 10000 }); await sleep(1200); await noShift();
-    if (await p3.locator('#tour-welcome').count()) throw new Error('welcome shown twice');
+    await login3(); await sleep(2500); await noShift();
+    if (await p3.locator('#tour-welcome').count()) throw new Error('welcome must not show in the real system (training copy only)');
     if (await p3.locator('#tour-menu [data-tour]').count()) throw new Error('menu open by itself');
     await p3.locator('#tour-btn').click(); const n3 = await p3.locator('#tour-menu .tm-it').count(); if (n3 !== 1) throw new Error('storekeeper should see only the OUT tour, got ' + n3);
     await c3.close();
@@ -639,6 +638,8 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
       await p1.locator('.tr-role[data-role=storekeeper]').click(); await p1.waitForSelector('#topbar .training-bar', { timeout: 10000 });
       if (await p1.locator('#tr-reset').count()) throw new Error('trainee must not see the reset button');
       await p1.locator('#tour-welcome').waitFor({ timeout: 6000 });
+      await p1.locator('#tw-later').click(); await p1.reload(); await p1.waitForSelector('#topbar .training-bar', { timeout: 10000 }); await sleep(2000);
+      if (await p1.locator('#tour-welcome').count()) throw new Error('training welcome shown twice');
       const me = await (await t1.request.get(TB + '/api/me')).json(); if (me.user.username !== 'store.t') throw new Error('logged in as ' + me.user.username);
       const rs = await t1.request.post(TB + '/api/training/reset'); if (rs.status() !== 403) throw new Error('trainee reset allowed: ' + rs.status());
       const ra = await ac.request.post(TB + '/api/training/reset'); if (!ra.ok()) throw new Error('admin reset failed: ' + ra.status());
