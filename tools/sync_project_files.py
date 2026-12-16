@@ -37,6 +37,8 @@ ROOT_DOCS = {'handover/HANDOVER-AR.md': 'HANDOVER-AR.md',
              'handover/PROJECT-INSTRUCTIONS.md': 'PROJECT-INSTRUCTIONS.md'}
 SECRET_NAME = re.compile(r'(\.key|\.pem|\.p12|\.pfx)$|(^|/)\.env(\.|$)', re.I)
 HEX64 = re.compile(rb'^\s*[0-9a-fA-F]{64}\s*$')
+# published SHA-256 of the Python download used by the installer: a public hash, not a key
+PUBLIC_HASH = re.compile(r'(^|/)python-[0-9.]+-embed-amd64\.sha256$')
 IMAGES = re.compile(r'\.(png|jpe?g|gif|webp)$', re.I)
 NOT_COLLECTED = (MIRROR + '/', 'uploads/')
 
@@ -55,7 +57,7 @@ def looks_secret(path, rel):
     try:
         if os.path.getsize(path) <= 200:
             data = open(path, 'rb').read()
-            if HEX64.match(data) or b'PRIVATE KEY' in data:
+            if (HEX64.match(data) and not PUBLIC_HASH.search(rel)) or b'PRIVATE KEY' in data:
                 return True
     except OSError:
         pass
