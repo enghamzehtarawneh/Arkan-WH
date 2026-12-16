@@ -56,7 +56,7 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
     ['35-r-stock', '/reports/stock'], ['36-r-low', '/reports/low-stock'], ['37-r-slow', '/reports/slow-moving'], ['38-r-cons', '/reports/consumption'], ['39-r-issues', '/reports/issues'], ['40-r-receipts', '/reports/receipts'], ['41-r-daily', '/reports/daily'],
     ['42-r-prs', '/reports/purchase-requests'], ['43-r-inv', '/reports/invoices'], ['44-r-mcost', '/reports/machines-cost'], ['45-r-audit', '/reports/audit'], ['46-assistant', '/assistant'], ['47-master', '/master'], ['48-master-sup', '/master?tab=suppliers'], ['49-master-cat', '/master?tab=categories'],
     ['50-users', '/users'], ['51-settings', '/settings', 1], ['52-about', '/about'], ['53-unit', '/units/' + ids.unit], ['54-tire', '/units/' + ids.tire], ['55-tires-life', '/tires?tab=life'], ['56-tires-all', '/tires?tab=all'], ['57-r-site', '/reports/site-cost', 1], ['58-r-machines-ore', '/reports/machines-cost?site=' + encodeURIComponent('خام 46')],
-    ['o1-oils', '/oils', 1], ['o2-oil-entry', '/oils/entry', 1], ['o3-oil-fc', '/oils/forecast'], ['o4-oil-setup', '/oils/setup', 1], ['o5-oil-fluids', '/oils/setup?tab=fluids'], ['o6-oil-points', '/oils/setup?tab=points'], ['o7-oil-opts', '/oils/setup?tab=opts'], ['o10-oil-waste', '/oils/waste', 1], ['p59-search', '/search?q=1R', 1], ['p60-inventory', '/inventory'], ['p61-costs', '/costs', 1], ['p62-costs-pivot', '/costs?by=machine&by2=month', 1], ['p63-master-rep', '/master?tab=suppliers&kind=repair'], ['p64-section-hl', '/section/filters?q=1R-0750&hl=' + ids.item], ['p65-costs-pur', '/costs?mode=purchases']];
+    ['o1-oils', '/oils', 1], ['o2-oil-entry', '/oils/entry', 1], ['o3-oil-fc', '/oils/forecast'], ['o4-oil-setup', '/oils/setup', 1], ['o5-oil-fluids', '/oils/setup?tab=fluids'], ['o6-oil-points', '/oils/setup?tab=points'], ['o7-oil-opts', '/oils/setup?tab=opts'], ['o10-oil-waste', '/oils/waste', 1], ['p59-search', '/search?q=1R', 1], ['p60-inventory', '/inventory'], ['p61-costs', '/costs', 1], ['p62-costs-pivot', '/costs?by=machine&by2=month', 1], ['p63-master-rep', '/master?tab=suppliers&kind=repair'], ['p64-section-hl', '/section/filters?q=1R-0750&hl=' + ids.item], ['p65-costs-pur', '/costs?mode=purchases'], ['f1-fleet', '/fleet', 1], ['f2-fleet-site', '/fleet?site=' + encodeURIComponent('خام 14'), 1], ['f3-fleet-day', '/fleet?tab=day&site=' + encodeURIComponent('خام 14'), 1], ['f4-fleet-wo', '/fleet?tab=wo'], ['f5-fleet-comp', '/fleet?tab=comp'], ['f6-fleet-parts', '/fleet?tab=parts'], ['f7-fleet-reg', '/fleet?tab=reg'], ['f8-fleet-set', '/fleet?tab=settings', 1]];
   const arabic = new Map();
   if (ONLY === 'all' || ONLY === 'pages' || ONLY === 'scan') for (const [name, h, full] of pages) {
     await step('page ' + h, async () => { await nav(h); const e = await mainErr(); if (ONLY !== 'scan') await shot(name, full); if (e) throw new Error(e);
@@ -517,6 +517,21 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
     await page.locator('.set-strip > button').first().click(); await sleep(200);
     if (!(await page.locator('#bk-save').isVisible())) throw new Error('strip tile did not open its tab');
     await shot('p75b-settings-tabs');
+  });
+  await step('flow why-this-system screen: menu item, role cards, all sections, links', async () => {
+    if (!(await page.locator('#nav a[href="#/why"], .rd-nav a[href="#/why"], a[href="#/why"]').count())) throw new Error('menu item missing');
+    await nav('/why');
+    if ((await page.locator('[data-wt]').count()) !== 3) throw new Error('tabs != 3');
+    const roles = await page.locator('.why-pane[data-p=me]:not([hidden]) .why-role').count(); if (roles !== 3) throw new Error('admin should see 3 role cards, got ' + roles);
+    await page.locator('[data-wt=all]').click(); await sleep(150);
+    if (!(await page.evaluate(() => location.hash)).includes('tab=all')) throw new Error('tab not in link');
+    const links = await page.locator('.why-pane[data-p=all] a.why-go').count(); if (links < 25) throw new Error('links=' + links);
+    if (LANG === 'en') { const ar = await page.evaluate(() => (document.querySelector('#main').innerText.match(/[؀-ۿ]+/g) || []).slice(0, 5)); if (ar.length) throw new Error('Arabic left in English: ' + ar.join(' ')); }
+    await page.locator('[data-wt=pb]').click(); await sleep(150);
+    if ((await page.locator('.why-pane[data-p=pb]:not([hidden]) tbody tr').count()) !== 5) throw new Error('problem rows != 5');
+    await page.locator('[data-wt=all]').click(); await sleep(100); await shot('p75c-why');
+    await page.locator('.why-pane[data-p=all] a.why-go[href="#/inventory"]').click(); await sleep(100); await settled();
+    if (!(await page.evaluate(() => location.hash)).startsWith('#/inventory')) throw new Error('link did not open inventory');
   });
   await step('flow voucher print shows the four signatures', async () => {
     await nav('/vouchers/' + ids.v); await page.evaluate(() => { window.__printed = 0; });

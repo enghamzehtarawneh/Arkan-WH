@@ -382,3 +382,20 @@
 - `firewall-allow-LAN.bat` يستخدم اسم قاعدة مستقلاً عند `mode = training`.
 - الاختبارات: `tests/test_training.py` (6)، وخطوة «training copy» في `uitest.js` تشغّل خادماً ثانياً على PORT+50. uitest صار 127.
 - **معلّق:** قرار حمزة على «ونلغي الي عملناه على نسخة النظام نفسه» (المقترح: يبقى زر «؟» في النظام الحقيقي والترحيب في نسخة التدريب فقط)، ومصدر بيانات التدريب (الآن demo). التوقيع لكل البناءات معاً بعد الانتهاء.
+
+## 24) بناء 1.0.0-20261212.4 — شاشة «لماذا هذا النظام» (2026-12-12)
+- **القرار:** طلب حمزة ملخصاً لكل محتويات النظام وأهميتها لكل مستخدم (المستند: https://claude.ai/artifact/AfWBB7TgYa4YcC7ESt3V26)، ثم اختار «شاشة مستقلة في القائمة» بدل «حول النظام»، ووافق على المعاينة («نفذ» و«ادمج»).
+- الكود: `static/js/pages-why.js` (جديد، بعد pages-oils.js) فيه `route('/why')` والمحتوى (`SECTIONS`، `ROLES`، `PROBLEMS`). الأدوار: storekeeper/store_manager/store_assistant ← أمين المستودع، mech_engineer/maintenance ← المهندس، maint_manager/manager ← المدير، وغيرهم يرى الثلاثة.
+- `core.js`: قائمة العناصر صارت `navAll()` (بلا فلترة) و`navItems()` يفلترها كما كان. الشاشة تأخذ أسماء الشاشات من `navAll()` وتحدد الرابط المتاح من `navItems()`. عنصر `#/why` بلا صلاحية (يظهر للجميع).
+- CSS: كتلة `.why-*` في آخر `ux.css`. التبويبات تعيد استخدام `.set-tabs`. التبويب في الرابط `?tab=me|all|pb`.
+- عند إضافة شاشة جديدة للقائمة: أضف سطرها في `SECTIONS` بـ pages-why.js إن كانت مهمة للمستخدمين.
+- الترجمة: 96 نصاً في tm.json. الاختبار: خطوة «flow why-this-system screen» في `uitest.js`.
+- ملاحظة: PR #12 و#15 المفتوحان يحملان رقم البناء .3؛ هذا البناء .4 (قد يحتاج حل تعارض في ملفات الإصدار الخمسة وCHANGELOG عند دمجهما).
+
+## 25) بناء 1.0.0-20261216 — بوابة صيانة الأسطول (2026-12-16)
+- الشاشة `#/fleet` (`static/js/pages-fleet.js`) والخلفية `app/fleet.py`، والتصدير `app/fleetxlsx.py` يملأ القالب `app/assets/fleet_template.xlsx` (نسخة منظّفة من شيت حمزة) بإعادة توليد الأسطر من سطر النمط وتوسيع نطاقات المعادلات، ويحذف calcChain والقيم المخزّنة ليعيد Excel الحساب عند الفتح.
+- جدول جديد `fleet_ops` (تاريخ، وردية، آلية، عدادات، مجدول، صيانة مخططة، توقف) مع `UNIQUE(date, shift, machine_id)`، ويكتب `pm.add_reading` (source = fleet). مُضاف إلى `BUSINESS_TABLES` في web.py لإعادة الضبط.
+- الأعطال على جدول `work_orders` الموجود + أعمدة category/severity/is_down/down_start/down_end/root_cause/followup. حالة الآلية تتبع الأعطال المفتوحة.
+- الإعدادات: `fleet_site_cfg` (JSON لكل خام: shift1/shift2/maint) وإلا القيم العامة `fleet_shift1/2` و`fleet_maint`، والأهداف `fleet_target_avail/util`. الخامات = `work_sites`.
+- قرارات حمزة: الكلفة/ساعة = قطع الصيانة فقط (بلا إطارات وزيوت)، الزيوت/ساعة منفصلة + الإجمالي، لتر/100 ساعة، بلا عمود S.O.S حالياً، إعدادات منفصلة لكل خام إلزامياً، الصيانة بالتقويم عبر `pm_plans.months` («أيهما أسبق»).
+- الصلاحية `fleet_entry`. الاختبار: `python3 tests/test_fleet.py` (9)، وuitest فيه خطوات f1–f8.
