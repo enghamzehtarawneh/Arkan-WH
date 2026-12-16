@@ -53,7 +53,7 @@ route('/pm/setup', async q => {
   const draw = () => {
     const ivs = Array.from(new Set(meta.intervals.concat(plans.map(p => p.interval)))).sort((a, b) => a - b);
     $('#ps-body').innerHTML = ivs.map(iv => { const p = plans.find(x => x.interval === iv) || { interval: iv, active: 0, items: [] }; const on = !!p.active;
-      return '<div class="card pm-iv' + (on ? ' on' : '') + '" data-iv="' + iv + '"><div class="hd"><h3><label class="check"><input type="checkbox" data-on' + (on ? ' checked' : '') + (E ? '' : ' disabled') + '> ' + T('صيانة {0} ساعة', numf(iv)) + '</label></h3><div class="actions">' + (on ? '<span class="muted small">' + T('{0} صنف', p.items.length) + '</span>' : '') + '</div></div>' +
+      return '<div class="card pm-iv' + (on ? ' on' : '') + '" data-iv="' + iv + '"><div class="hd"><h3><label class="check"><input type="checkbox" data-on' + (on ? ' checked' : '') + (E ? '' : ' disabled') + '> ' + T('صيانة {0} ساعة', numf(iv)) + '</label></h3><div class="actions">' + (on ? '<label class="small pm-months">' + T('أو كل') + ' <input type="number" min="0" max="60" step="1" data-months value="' + esc(p.months || '') + '" placeholder="—" style="width:58px"' + (E ? '' : ' disabled') + '> ' + T('شهر، أيهما أسبق') + '</label> <span class="muted small">' + T('{0} صنف', p.items.length) + '</span>' : '') + '</div></div>' +
         '<div class="bd"' + (on ? '' : ' hidden') + '><div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + T('رقم القطعة') + '</th><th>' + T('الصنف') + '</th><th>' + T('الكمية') + '</th><th>' + T('الوحدة') + '</th><th>' + T('الرصيد') + '</th><th>' + T('ملاحظة') + '</th><th></th></tr></thead><tbody>' +
         p.items.map((it, i) => '<tr data-i="' + i + '"><td class="pn">' + esc(it.part_no) + '</td><td>' + esc(itemName(it)) + '</td><td><input class="qty-in" type="number" min="0" step="any" data-f="qty" value="' + esc(it.qty) + '"' + (E ? '' : ' disabled') + '></td><td>' + esc(TD(it.unit)) + '</td><td>' + qty(it.stock_qty) + '</td><td><input type="text" data-f="notes" value="' + esc(it.notes || '') + '"' + (E ? '' : ' disabled') + '></td><td>' + (E ? '<button class="btn ghost sm" data-del="' + i + '">×</button>' : '') + '</td></tr>').join('') +
         '</tbody></table></div>' + (E ? '<div class="pm-add"><input type="text" data-add placeholder="' + T('أضف فلتراً أو زيتاً: رقم القطعة أو الاسم…') + '"></div>' : '') + '</div></div>'; }).join('') +
@@ -62,6 +62,7 @@ route('/pm/setup', async q => {
     $$('.pm-iv').forEach(c => {
       const iv = Number(c.dataset.iv); const get = () => { let p = plans.find(x => x.interval === iv); if (!p) { p = { interval: iv, active: 1, items: [] }; plans.push(p); } return p; };
       $('[data-on]', c).onchange = e => { get().active = e.target.checked ? 1 : 0; draw(); };
+      const mo = $('[data-months]', c); if (mo) mo.oninput = () => { get().months = Number(mo.value) || 0; };
       $$('input[data-f]', c).forEach(inp => inp.oninput = () => { get().items[Number(inp.closest('tr').dataset.i)][inp.dataset.f] = inp.value; });
       $$('[data-del]', c).forEach(b => b.onclick = () => { get().items.splice(Number(b.dataset.del), 1); draw(); });
       const a = $('[data-add]', c); if (a) autocomplete(a, { source: src.items, render: rnd.item, pick: it => { const p = get(); if (!p.items.some(x => x.item_id === it.id)) p.items.push({ item_id: it.id, part_no: it.part_no, name: it.name, name_en: it.name_en, unit: it.unit, stock_qty: it.qty, qty: 1, notes: '' }); draw(); const na = $('.pm-iv[data-iv="' + iv + '"] [data-add]'); if (na) na.focus(); } });
@@ -69,7 +70,7 @@ route('/pm/setup', async q => {
     if (!E) return;
     $('#ps-add').onclick = async () => { const r = await confirmBox(T('عدد ساعات الفترة الجديدة (مثال: 3000)'), { input: T('الساعات') }); const v = Number(r); if (v > 0 && !plans.some(p => p.interval === v)) { plans.push({ interval: v, active: 1, items: [] }); draw(); } };
     $('#ps-save').onclick = async () => {
-      try { const r = await PUT('/api/pm/plans/' + mach.id, { plans: plans.filter(p => p.active || p.items.length).map(p => ({ interval: p.interval, active: p.active, label: p.label || '', items: p.items.map(i => ({ item_id: i.item_id, qty: i.qty, notes: i.notes || '' })) })) });
+      try { const r = await PUT('/api/pm/plans/' + mach.id, { plans: plans.filter(p => p.active || p.items.length).map(p => ({ interval: p.interval, active: p.active, label: p.label || '', months: p.months || 0, items: p.items.map(i => ({ item_id: i.item_id, qty: i.qty, notes: i.notes || '' })) })) });
         plans = r.plans; toast(T('تم حفظ برنامج صيانة {0}', mach.code)); draw(); } catch (e) { $('#ps-e').textContent = trErr(e.message); }
     };
     $('#ps-copy').onclick = async () => {

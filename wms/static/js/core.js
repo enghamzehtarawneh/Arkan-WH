@@ -61,7 +61,7 @@ function can(...perms) {
 }
 /* صلاحية المستخدم بغضّ النظر عن اعتماد الجهاز — لما هو مسموح من الهاتف (العدادات) */
 /* صفحات مسموحة من أي جهاز (الهاتف) لمن يملك الصلاحية */
-const ANY_DEVICE_ROUTES = ['/pm/meters', '/oils/entry'];
+const ANY_DEVICE_ROUTES = ['/pm/meters', '/oils/entry', '/fleet'];
 function hasPerm(...perms) { const u = App.user; return !!u && perms.some(p => u.role === 'developer' || u.role === 'admin' || (u.perms || []).includes(p)); }
 const isAdmin = () => App.user && (App.user.role === 'admin' || App.user.role === 'developer');
 const isDev = () => App.user && App.user.role === 'developer';
@@ -596,6 +596,7 @@ function navAll() {
     { href: '#/oils/forecast', ic: 'cart', t: 'احتياج الشهر', p: ['wo_view', 'wo_manage', 'machines_view', 'machines_manage', 'reports', 'issue_create', 'maint_settings'] },
     { href: '#/oils/setup', ic: 'gear', t: 'إعداد الزيوت والحجرات', p: ['maint_settings'] },
     { sec: 'الآليات والتقارير' },
+    { href: '#/fleet', ic: 'chart', t: 'بوابة صيانة الأسطول', p: ['wo_view', 'wo_manage', 'machines_view', 'machines_manage', 'reports', 'fleet_entry', 'maint_settings'], anyDevice: true },
     { href: '#/machines', ic: 'truck', t: 'الآليات والسيارات', p: ['machines_view'] },
     { href: '#/costs', ic: 'chart', t: 'مركز كلف الآليات', p: ['reports'], all: ['reports', 'costs_view'] },
     { href: '#/costs/log', ic: 'doc', t: 'سجل صرف الآلية', p: ['machines_view', 'reports', 'costs_view'] },
