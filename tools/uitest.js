@@ -518,6 +518,21 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
     if (!(await page.locator('#bk-save').isVisible())) throw new Error('strip tile did not open its tab');
     await shot('p75b-settings-tabs');
   });
+  await step('flow why-this-system screen: menu item, role cards, all sections, links', async () => {
+    if (!(await page.locator('#nav a[href="#/why"], .rd-nav a[href="#/why"], a[href="#/why"]').count())) throw new Error('menu item missing');
+    await nav('/why');
+    if ((await page.locator('[data-wt]').count()) !== 3) throw new Error('tabs != 3');
+    const roles = await page.locator('.why-pane[data-p=me]:not([hidden]) .why-role').count(); if (roles !== 3) throw new Error('admin should see 3 role cards, got ' + roles);
+    await page.locator('[data-wt=all]').click(); await sleep(150);
+    if (!(await page.evaluate(() => location.hash)).includes('tab=all')) throw new Error('tab not in link');
+    const links = await page.locator('.why-pane[data-p=all] a.why-go').count(); if (links < 25) throw new Error('links=' + links);
+    if (LANG === 'en') { const ar = await page.evaluate(() => (document.querySelector('#main').innerText.match(/[؀-ۿ]+/g) || []).slice(0, 5)); if (ar.length) throw new Error('Arabic left in English: ' + ar.join(' ')); }
+    await page.locator('[data-wt=pb]').click(); await sleep(150);
+    if ((await page.locator('.why-pane[data-p=pb]:not([hidden]) tbody tr').count()) !== 5) throw new Error('problem rows != 5');
+    await page.locator('[data-wt=all]').click(); await sleep(100); await shot('p75c-why');
+    await page.locator('.why-pane[data-p=all] a.why-go[href="#/inventory"]').click(); await sleep(100); await settled();
+    if (!(await page.evaluate(() => location.hash)).startsWith('#/inventory')) throw new Error('link did not open inventory');
+  });
   await step('flow voucher print shows the four signatures', async () => {
     await nav('/vouchers/' + ids.v); await page.evaluate(() => { window.__printed = 0; });
     await page.locator('#vd-p').click(); await sleep(400);

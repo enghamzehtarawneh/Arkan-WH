@@ -567,3 +567,23 @@ body.is-training #auth { padding-top: 64px; }
 .tr-role b { font-size: var(--fs-lg); }
 .tr-role small { color: var(--muted); }
 @media print { .training-bar, .tour-btn, .tour-pop, #tour-spot, #tour-shade, .tour-menu, .tour-welcome { display: none !important; } }
+/* شاشة «لماذا هذا النظام» */
+.why-pane { margin-top: 14px; }
+.why-roles { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.why-roles:not(.three) .why-role { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.why-roles:not(.three) .why-role-hd, .why-roles:not(.three) .why-work, .why-roles:not(.three) .why-gain, .why-roles:not(.three) .why-alert { grid-column: 1 / -1; }
+.why-roles:not(.three) .why-guard { border-inline-start: 1px solid var(--line, #eee); }
+.why-roles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.why-role { background: var(--card, #fff); border: 1px solid var(--line, #e3ddd0); border-radius: 12px; overflow: hidden; }
+.why-role-hd { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: var(--brand-soft, #fff4cc); border-bottom: 3px solid var(--brand, #ffc21a); font-size: 16px; }
+.why-kv { padding: 10px 16px; border-bottom: 1px solid var(--line, #eee); line-height: 1.7; }
+.why-kv:last-child { border-bottom: 0; }
+.why-kv small { display: block; color: var(--muted, #6b6b6b); font-size: 12.5px; font-weight: 600; }
+.why-gain div { font-weight: 600; }
+.why-note { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 12px 16px; border-radius: 10px; background: var(--info-soft, #eef4fb); line-height: 1.8; }
+.why-tbl td:first-child { white-space: nowrap; font-weight: 600; width: 1%; }
+.why-tbl td:last-child { color: var(--ink-2, #333); }
+.why-off td { opacity: .55; }
+.why-go { text-decoration: none; border-bottom: 1px dashed currentColor; }
+@media (max-width: 960px) { .why-roles.three { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .why-roles:not(.three) .why-role { display: block; } .why-tbl td:first-child { white-space: normal; } }

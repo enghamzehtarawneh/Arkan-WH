@@ -546,11 +546,13 @@ async function navigate() {
 }
 window.addEventListener('hashchange', navigate);
 function firstPage() { const n = navItems().find(x => !x.sec); return n ? n.href.slice(1) : '/about'; }
-function navItems() {
-  const I = [
+/* كل عناصر القائمة دون فلترة الصلاحيات (تستخدمها أيضاً شاشة «لماذا هذا النظام» لأسماء الشاشات) */
+function navAll() {
+  return [
     { sec: 'الرئيسية' },
     { href: '#/dashboard', ic: 'home', t: 'لوحة التحكم', p: ['dashboard'] },
     { href: '#/search', ic: 'search', t: 'البحث الشامل' },
+    { href: '#/why', ic: 'info', t: 'لماذا هذا النظام' },
     { href: '#/assistant', ic: 'spark', t: 'المساعد «عيد»', p: ['assistant'] },
     { sec: 'المستودع' },
     { href: '#/inventory', ic: 'clip', t: 'الأرصدة والمواقع', p: ['items_view'] },
@@ -606,6 +608,9 @@ function navItems() {
     { href: '#/master?tab=categories', ic: 'box', t: 'الفئات والأقسام', p: ['master_data'] },
     { href: '#/about', ic: 'info', t: 'حول النظام والمساعدة' }
   ];
+}
+function navItems() {
+  const I = navAll();
   const out = []; let pendingSec = null;
   I.forEach(x => {
     if (x.sec) { pendingSec = x; return; }
