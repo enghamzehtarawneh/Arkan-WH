@@ -1,0 +1,199 @@
+# بناء ملف التثبيت — Build the Windows setup wizard (ArkanWMS-Setup-<ver>.exe) on GitHub's Windows runner.
+# The setup carries its own Python (embeddable, SHA-256 checked), so the site computer needs no Python and no internet.
+#
+# - Run by hand (Actions → "بناء ملف التثبيت" → Run workflow) or dispatched by Claude after Hamzeh agrees:
+#   takes a SIGNED zip from project-files/release/, builds the setup, test-installs it, and attaches it to the
+#   Release v<ver> (created by «نشر إصدار») when "attach" is on. It is also kept as a run artifact for 30 days.
+# - On a pull request that changes the installer: an UNSIGNED test build from the source tree, test-installed the
+#   same way, then thrown away (artifact for 7 days, name ends with -UNSIGNED, never for the site).
+name: بناء ملف التثبيت (Build setup)
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "الحزمة الموقّعة في project-files/release/ (فارغ = أحدث ArkanWarehouse-v*.zip موقّعة)"
+        required: false
+        default: ""
+      attach:
+        description: "إرفاق Setup.exe بالإصدار v<ver> على Releases"
+        type: boolean
+        required: false
+        default: false
+  pull_request:
+    paths:
+      - "wms/installer/**"
+      - "wms/server.py"
+      - ".github/workflows/build-setup.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare the release folder
+        id: prep
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $work = Join-Path $env:RUNNER_TEMP 'rel'
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            $f = '${{ inputs.file }}'
+            if (-not $f) {
+              $f = Get-ChildItem project-files/release -Filter 'ArkanWarehouse-v*.zip' | Where-Object { $_.Name -notlike '*UNSIGNED*' } |
+                Sort-Object { [version](($_.BaseName -replace '^ArkanWarehouse-v1\.0\.0-', '' -replace '[^0-9.]', '') + '.0') } | Select-Object -Last 1 -ExpandProperty Name
+            }
+            $z = Join-Path 'project-files/release' $f
+            if (-not (Test-Path $z)) { throw "Package not found: $z" }
+            Expand-Archive -Path $z -DestinationPath $work -Force
+            $rel = Join-Path $work 'ArkanWarehouse'
+            if (-not (Test-Path (Join-Path $rel 'MANIFEST.sig'))) { throw "$f is not signed (MANIFEST.sig missing): only signed packages become a setup." }
+            $ver = $f -replace '^ArkanWarehouse-v', '' -replace '\.zip$', ''
+            $unsigned = ''
+          } else {
+            $rel = Join-Path $work 'ArkanWarehouse'
+            Copy-Item -Recurse wms $rel
+            $ver = (Select-String -Path wms/installer/ArkanWMS.iss -Pattern '#define AppVer "([^"]+)"').Matches[0].Groups[1].Value
+            $unsigned = '-AllowUnsigned'
+          }
+          # The installer tooling (not part of the signed MANIFEST) always comes from this commit, so build fixes apply
+          # to older signed packages too. Program files stay exactly as signed.
+          Remove-Item -Recurse -Force (Join-Path $rel 'installer') -ErrorAction SilentlyContinue
+          Copy-Item -Recurse wms/installer (Join-Path $rel 'installer')
+          if (Get-ChildItem -Recurse $rel -Include *.key, *.pem, *.pfx, *.p12, .env -File) { throw 'A key or secret file is inside the package. Stopped.' }
+          "rel=$rel" >> $env:GITHUB_OUTPUT
+          "ver=$ver" >> $env:GITHUB_OUTPUT
+          "unsigned=$unsigned" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $ver from $rel"
+
+      - name: Make sure Inno Setup is installed
+        run: |
+          $iscc = Get-ChildItem "${env:ProgramFiles(x86)}", $env:ProgramFiles -Recurse -Filter ISCC.exe -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { throw 'choco install innosetup failed' } }
+
+      - name: Build the setup (downloads Python once, checks its SHA-256)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $inst = Join-Path '${{ steps.prep.outputs.rel }}' 'installer'
+          $pyVer = (Select-String -Path (Join-Path $inst 'build-setup.ps1') -Pattern "PyVer = '([^']+)'").Matches[0].Groups[1].Value
+          # Second opinion on the pinned SHA-256: it must also appear on python.org's own release page.
+          $pinned = (Get-Content (Join-Path $inst "python-$pyVer-embed-amd64.sha256") -Raw).Trim().ToLower()
+          $page = (Invoke-WebRequest -UseBasicParsing "https://www.python.org/downloads/release/python-$($pyVer -replace '\.', '')/").Content.ToLower()
+          # the page splits each hash into 16-character pieces with tags in between: compare on the text without tags/spaces
+          $flat = $page -replace '<[^>]+>', '' -replace '\s', ''
+          if (-not $flat.Contains($pinned)) {
+            # Show what python.org publishes for the embeddable zip and what the file really hashes to, then stop.
+            $zip = Join-Path $env:RUNNER_TEMP "python-$pyVer-embed-amd64.zip"
+            Invoke-WebRequest -UseBasicParsing "https://www.python.org/ftp/python/$pyVer/python-$pyVer-embed-amd64.zip" -OutFile $zip
+            Write-Host "Downloaded file SHA-256: $((Get-FileHash -Algorithm SHA256 $zip).Hash)"
+            $i = $page.IndexOf("embed-amd64.zip")
+            if ($i -ge 0) { Write-Host "python.org page near the embeddable zip:"; Write-Host ($page.Substring($i, [math]::Min(1500, $page.Length - $i)) -replace '<[^>]+>', ' ' -replace '\s+', ' ') }
+            Write-Host "64-hex values on the page:"; [regex]::Matches($page, '[0-9a-f]{64}') | ForEach-Object { $_.Value } | Select-Object -Unique | Write-Host
+            throw "The pinned SHA-256 for Python $pyVer is not on python.org's release page."
+          }
+          Write-Host "Python $pyVer SHA-256 confirmed on python.org."
+          $bargs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $inst 'build-setup.ps1'))
+          if ('${{ steps.prep.outputs.unsigned }}') { $bargs += '-AllowUnsigned' }
+          & powershell.exe @bargs
+          if ($LASTEXITCODE -ne 0) { throw "build-setup.ps1 failed ($LASTEXITCODE)" }
+          $exe = Get-ChildItem (Join-Path $inst 'output') -Filter 'ArkanWMS-Setup-*.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'No setup file was produced.' }
+          "EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          Write-Host "Built $($exe.Name) ($([math]::Round($exe.Length / 1MB, 1)) MB)"
+
+      - name: Test install (silent) on this clean Windows, open the system, uninstall
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (Get-Command python -ErrorAction SilentlyContinue) { Write-Host 'Note: the runner has its own Python; the service must still use the bundled one.' }
+          $log = Join-Path $env:RUNNER_TEMP 'setup.log'
+          $p = Start-Process -FilePath $env:EXE -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"" -PassThru
+          if (-not $p.WaitForExit(1200000)) { $p.Kill(); Get-Content $log -Tail 30; throw 'Silent setup did not finish in 20 minutes.' }
+          Get-Content $log -Tail 30
+          if ($p.ExitCode -ne 0) { throw "Setup exited with $($p.ExitCode)" }
+          $app = Join-Path $env:ProgramFiles 'ArkanWMS'
+          Get-Content (Join-Path $app 'install-info.txt')
+          if (-not (Select-String -Path (Join-Path $app 'install-info.txt') -Pattern 'System started: YES' -Quiet)) { throw 'The setup reported that the system did not start.' }
+          if (-not (Test-Path (Join-Path $app 'python\pythonw.exe'))) { throw 'The bundled Python was not installed.' }
+          $task = Get-ScheduledTask -TaskName 'ARKAN WMS'
+          if ($task.Actions[0].Execute -notlike "$app\python\pythonw.exe") { throw "The service does not use the bundled Python: $($task.Actions[0].Execute)" }
+          $r = Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:8080/api/status' -TimeoutSec 15
+          Write-Host "api/status -> $($r.StatusCode): $($r.Content)"
+          $page = Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:8080/' -TimeoutSec 15
+          if ($page.StatusCode -ne 200) { throw 'The home page did not open.' }
+          # the training copy (installed by default next to the system, port + 1)
+          $trainDir = "$app-Training"
+          if (Test-Path (Join-Path $trainDir 'server.py')) {
+            Get-Content (Join-Path $trainDir 'install-info.txt')
+            if (-not (Select-String -Path (Join-Path $trainDir 'install-info.txt') -Pattern 'System started: YES' -Quiet)) { throw 'The training copy did not start.' }
+            $t = Get-ScheduledTask -TaskName 'ARKAN WMS Training'
+            if ($t.Actions[0].Execute -notlike "$trainDir\python\pythonw.exe") { throw "The training copy does not use its bundled Python: $($t.Actions[0].Execute)" }
+            $tr = Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:8081/api/status' -TimeoutSec 15
+            Write-Host "training api/status -> $($tr.StatusCode)"
+          } else { Write-Host 'No training copy in this build.' }
+          $un = Start-Process -FilePath (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+          # a message box waiting for a click would hang a silent uninstall: fail after 3 minutes instead
+          if (-not $un.WaitForExit(180000)) { $un.Kill(); throw 'Silent uninstall did not finish in 3 minutes (a message box is waiting?).' }
+          # unins000.exe hands over to a temporary copy; wait for that to finish too
+          for ($i = 0; $i -lt 90 -and (Test-Path (Join-Path $app 'unins000.exe')); $i++) { Start-Sleep -Seconds 2 }
+          if (Test-Path (Join-Path $app 'unins000.exe')) { throw 'Uninstall did not finish in 3 minutes (a message box is waiting?).' }
+          Start-Sleep -Seconds 3
+          foreach ($n in 'ARKAN WMS', 'ARKAN WMS Training') {
+            if (Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue) { throw "The task '$n' was not removed on uninstall." }
+          }
+          Write-Host 'Install, start, open and uninstall: OK'
+
+      - name: Diagnostics when the test install fails
+        if: failure()
+        run: |
+          foreach ($d in "$env:ProgramFiles\ArkanWMS", "$env:ProgramFiles\ArkanWMS-Training") {
+            Write-Host "=== $d\install-info.txt"; Get-Content "$d\install-info.txt" -ErrorAction SilentlyContinue
+            Write-Host "=== $d\config.ini"; Get-Content "$d\config.ini" -ErrorAction SilentlyContinue
+          }
+          foreach ($f in Get-ChildItem 'D:\ArkanWMS-Data', "$env:ProgramFiles\ArkanWMS-Training\data" -Filter *.log -Recurse -ErrorAction SilentlyContinue) {
+            Write-Host "=== $($f.FullName)"; Get-Content $f.FullName -Tail 60
+          }
+          Get-ScheduledTask -TaskName 'ARKAN WMS*' -ErrorAction SilentlyContinue | ForEach-Object {
+            $i = $_ | Get-ScheduledTaskInfo; Write-Host "task $($_.TaskName): state $($_.State), last result $($i.LastTaskResult), last run $($i.LastRunTime)"
+          }
+          Get-Process python*, pythonw* -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, StartTime -AutoSize | Out-String | Write-Host
+          Get-NetTCPConnection -State Listen -LocalPort 8080, 8081 -ErrorAction SilentlyContinue | Format-Table -AutoSize | Out-String | Write-Host
+          foreach ($u in 'http://127.0.0.1:8080/api/status', 'http://localhost:8080/api/status', 'http://127.0.0.1:8081/api/status') {
+            Write-Host "=== curl $u"; & curl.exe -sS -m 20 -o NUL -w "HTTP %{http_code} in %{time_total}s`n" $u
+          }
+          Write-Host '=== run the server by hand with the bundled Python (20 s)'
+          $app = "$env:ProgramFiles\ArkanWMS"
+          if (Test-Path "$app\python\python.exe") {
+            $env:WMS_PORT = '8095'; $env:WMS_DATA = Join-Path $env:RUNNER_TEMP 'diagdata'
+            $pp = Start-Process -FilePath "$app\python\python.exe" -ArgumentList "`"$app\server.py`"", '--no-browser' -WorkingDirectory $app -RedirectStandardOutput "$env:RUNNER_TEMP\o.txt" -RedirectStandardError "$env:RUNNER_TEMP\e.txt" -PassThru
+            Start-Sleep -Seconds 15
+            & curl.exe -sS -m 20 -o NUL -w "manual server: HTTP %{http_code} in %{time_total}s`n" 'http://127.0.0.1:8095/api/status'
+            if (-not $pp.HasExited) { $pp.Kill() }
+            Get-Content "$env:RUNNER_TEMP\o.txt", "$env:RUNNER_TEMP\e.txt" -ErrorAction SilentlyContinue | Select-Object -Last 60
+          }
+
+      - name: Keep the setup as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArkanWMS-Setup-${{ steps.prep.outputs.ver }}${{ steps.prep.outputs.unsigned && '-UNSIGNED' || '' }}
+          path: ${{ env.EXE }}
+          retention-days: ${{ github.event_name == 'workflow_dispatch' && 30 || 7 }}
+
+      - name: Attach to the release
+        if: github.event_name == 'workflow_dispatch' && inputs.attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v${{ steps.prep.outputs.ver }}'
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) { throw "Release $tag does not exist yet: publish the zip first (workflow «نشر إصدار»)." }
+          gh release upload $tag $env:EXE --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Upload failed' }
+          Write-Host "Attached to https://github.com/${{ github.repository }}/releases/tag/$tag"

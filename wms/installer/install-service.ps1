@@ -39,16 +39,20 @@ try {
 
     Start-ScheduledTask -TaskName $task
     $ok = $false
-    for ($i = 0; $i -lt 60; $i++) {
-        try { Invoke-WebRequest -UseBasicParsing "http://localhost:$Port/api/status" -TimeoutSec 2 | Out-Null; $ok = $true; break } catch { Start-Sleep -Seconds 1 }
+    # 127.0.0.1, not localhost: localhost may resolve to IPv6 (::1) first while the server listens on IPv4 only
+    # the first start can take a few minutes (antivirus scans the new Python files): wait up to 5 minutes
+    $t0 = Get-Date
+    while (((Get-Date) - $t0).TotalSeconds -lt 300) {
+        try { Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$Port/api/status" -TimeoutSec 5 | Out-Null; $ok = $true; break } catch { Start-Sleep -Seconds 1 }
     }
+    $log += ('Waited for the system: ' + [int]((Get-Date) - $t0).TotalSeconds + ' s.')
     $ips = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
         ForEach-Object { "  http://$($_.IPAddress):$Port" }
     $title = $(if ($task -ne 'ARKAN WMS') { 'ARKAN Warehouse & Maintenance System - TRAINING COPY (demo data)' } else { 'ARKAN Warehouse & Maintenance System' })
-    $text = @($title, '', 'On this computer:  http://localhost:' + $Port, '',
+    $text = @($title, '', ('On this computer:  http://localhost:' + $Port), '',
         'Other computers and phones on the same network:') + $ips + @('',
         'Tip: reserve this computer''s IP address in the router (DHCP reservation) so the address never changes.', '',
-        'Data folder: ' + $Data, '', 'Setup log:') + $log + @('', ('System started: ' + $(if ($ok) { 'YES' } else { 'NO - see error.log in the data folder' })))
+        ('Data folder: ' + $Data), '', 'Setup log:') + $log + @('', ('System started: ' + $(if ($ok) { 'YES' } else { 'NO - see error.log in the data folder' })))
     Set-Content -Path $info -Value $text -Encoding UTF8
     if (-not $ok) { exit 3 }
     exit 0

@@ -1,6 +1,9 @@
 ﻿; ARKAN Warehouse & Maintenance System - Windows setup wizard (Inno Setup 6.3 or newer)
 ; Build it with build-setup.bat (it prepares the files, then compiles this script).
-#define AppVer "1.0.0-20261216.2"
+#define AppVer "1.0.0-20261216.3"
+#ifndef OutSuffix
+  #define OutSuffix ""
+#endif
 
 [Setup]
 AppId={{6F1A9C3E-2B4D-4E8F-9A71-3C5D7E9B1F20}
@@ -13,11 +16,13 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+; Windows 10 or newer (the bundled Python 3.13 does not run on older Windows)
+MinVersion=10.0
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
 OutputDir=output
-OutputBaseFilename=ArkanWMS-Setup-{#AppVer}
+OutputBaseFilename=ArkanWMS-Setup-{#AppVer}{#OutSuffix}
 UninstallDisplayName=ARKAN Warehouse & Maintenance System
 CloseApplications=no
 
@@ -101,6 +106,27 @@ begin
   else
     Result := '8080';
   if Result = '' then Result := '8080';
+end;
+
+// True when another program already listens on this TCP port (checked before installing, so the service can start).
+function PortInUse(P: Integer): Boolean;
+var
+  Code: Integer;
+begin
+  Result := False;
+  if Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -Command "if (Get-NetTCPConnection -State Listen -LocalPort ' +
+      IntToStr(P) + ' -ErrorAction SilentlyContinue) { exit 7 } else { exit 0 }"', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Result := (Code = 7);
+end;
+
+// Free space (MB) on the drive of a folder that may not exist yet; -1 when unknown.
+function FreeMB(Dir: String): Int64;
+var
+  Free, Total: Int64;
+begin
+  Result := -1;
+  if GetSpaceOnDisk64(AddBackslash(ExtractFileDrive(Dir)), Free, Total) then
+    Result := Free div (1024 * 1024);
 end;
 
 function TrainDir(Param: String): String;
@@ -190,10 +216,23 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   P: Integer;
+  MB: Int64;
 begin
   Result := True;
   if CurPageID = DataPage.ID then
   begin
+    MB := FreeMB(DataPage.Values[0]);
+    if (MB >= 0) and (MB < 2048) then
+    begin
+      if MsgBox('Only ' + IntToStr(MB) + ' MB are free on the data disk (' + ExtractFileDrive(DataPage.Values[0]) + ').' + #13#10 +
+        'The database, attachments and daily backups need at least 2 GB to grow safely.' + #13#10#13#10 +
+        'تحذير: المساحة الفارغة على قرص البيانات أقل من 2 GB.' + #13#10#13#10 + 'Continue anyway?',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES then
+      begin
+        Result := False;
+        Exit;
+      end;
+    end;
     if UpperCase(ExtractFileDrive(DataPage.Values[0])) = SystemDrive() then
       Result := MsgBox('The data folder is on the Windows disk (' + SystemDrive() + ').' + #13#10 +
         'If Windows fails or is reinstalled the data may be lost. A second disk is strongly recommended.' + #13#10#13#10 +
@@ -207,6 +246,21 @@ begin
     begin
       MsgBox('Enter a port number between 1 and 65535 (default 8080).', mbError, MB_OK);
       Result := False;
+    end
+    else if PortInUse(P) then
+    begin
+      MsgBox('Port ' + IntToStr(P) + ' is already used by another program on this computer.' + #13#10 +
+        'Choose another port (for example 8090), or close that program first.' + #13#10#13#10 +
+        'المنفذ ' + IntToStr(P) + ' مستخدم من برنامج آخر. اختر منفذاً آخر (مثلاً 8090).', mbError, MB_OK);
+      Result := False;
+    end
+    else if TrainingAllowed() and PortInUse(P + 1) then
+    begin
+      // the training copy (offered on the next pages) uses port + 1
+      Result := MsgBox('Port ' + IntToStr(P + 1) + ' (used by the TRAINING copy = port + 1) is already used by another program.' + #13#10 +
+        'Choose another port for the system (for example 8090), or untick the training copy on the next page.' + #13#10#13#10 +
+        'المنفذ ' + IntToStr(P + 1) + ' (منفذ نسخة التدريب) مستخدم من برنامج آخر.' + #13#10#13#10 + 'Continue anyway?',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
     end;
   end;
   if CurPageID = StandbyPage.ID then
@@ -265,8 +319,8 @@ begin
       ExpandConstant('{app}') + '" -Data "' + DataDir + '" -Port ' + Port;
     WizardForm.StatusLabel.Caption := 'Starting the system service ...';
     if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
-      MsgBox('The program was installed, but the service did not start (code ' + IntToStr(Code) + ').' + #13#10 +
-        'See ' + ExpandConstant('{app}\install-info.txt') + ' and the data folder error.log.', mbError, MB_OK);
+      SuppressibleMsgBox('The program was installed, but the service did not start (code ' + IntToStr(Code) + ').' + #13#10 +
+        'See ' + ExpandConstant('{app}\install-info.txt') + ' and the data folder error.log.', mbError, MB_OK, IDOK);
     if WizardIsTaskSelected('training') then
     begin
       Port := GetTrainPort('');
@@ -286,8 +340,8 @@ begin
         TrainDir('') + '" -Data "' + AddBackslash(TrainDir('')) + 'data" -Port ' + Port + ' -Task "ARKAN WMS Training"';
       WizardForm.StatusLabel.Caption := 'Starting the training copy ...';
       if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
-        MsgBox('The training copy was installed, but it did not start (code ' + IntToStr(Code) + ').' + #13#10 +
-          'See ' + AddBackslash(TrainDir('')) + 'install-info.txt.', mbError, MB_OK);
+        SuppressibleMsgBox('The training copy was installed, but it did not start (code ' + IntToStr(Code) + ').' + #13#10 +
+          'See ' + AddBackslash(TrainDir('')) + 'install-info.txt.', mbError, MB_OK, IDOK);
     end;
   end;
 end;
@@ -295,6 +349,7 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
-    MsgBox('The program was removed. Your DATA FOLDER (database, attachments, backups) was kept and was NOT deleted.' + #13#10 +
-      'The training copy program was removed too; its demo data folder was kept.', mbInformation, MB_OK);
+    // Suppressible: a silent uninstall (/VERYSILENT /SUPPRESSMSGBOXES) must not wait for a click
+    SuppressibleMsgBox('The program was removed. Your DATA FOLDER (database, attachments, backups) was kept and was NOT deleted.' + #13#10 +
+      'The training copy program was removed too; its demo data folder was kept.', mbInformation, MB_OK, IDOK);
 end;
