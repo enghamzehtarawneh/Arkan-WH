@@ -124,9 +124,9 @@ jobs:
           if (-not (Test-Path (Join-Path $app 'python\pythonw.exe'))) { throw 'The bundled Python was not installed.' }
           $task = Get-ScheduledTask -TaskName 'ARKAN WMS'
           if ($task.Actions[0].Execute -notlike "$app\python\pythonw.exe") { throw "The service does not use the bundled Python: $($task.Actions[0].Execute)" }
-          $r = Invoke-WebRequest -UseBasicParsing 'http://localhost:8080/api/status' -TimeoutSec 10
+          $r = Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:8080/api/status' -TimeoutSec 15
           Write-Host "api/status -> $($r.StatusCode): $($r.Content)"
-          $page = Invoke-WebRequest -UseBasicParsing 'http://localhost:8080/' -TimeoutSec 10
+          $page = Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:8080/' -TimeoutSec 15
           if ($page.StatusCode -ne 200) { throw 'The home page did not open.' }
           # the training copy (installed by default next to the system, port + 1)
           $trainDir = "$app-Training"
@@ -135,7 +135,7 @@ jobs:
             if (-not (Select-String -Path (Join-Path $trainDir 'install-info.txt') -Pattern 'System started: YES' -Quiet)) { throw 'The training copy did not start.' }
             $t = Get-ScheduledTask -TaskName 'ARKAN WMS Training'
             if ($t.Actions[0].Execute -notlike "$trainDir\python\pythonw.exe") { throw "The training copy does not use its bundled Python: $($t.Actions[0].Execute)" }
-            $tr = Invoke-WebRequest -UseBasicParsing 'http://localhost:8081/api/status' -TimeoutSec 10
+            $tr = Invoke-WebRequest -UseBasicParsing 'http://127.0.0.1:8081/api/status' -TimeoutSec 15
             Write-Host "training api/status -> $($tr.StatusCode)"
           } else { Write-Host 'No training copy in this build.' }
           $un = Start-Process -FilePath (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
@@ -165,12 +165,17 @@ jobs:
           }
           Get-Process python*, pythonw* -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, StartTime -AutoSize | Out-String | Write-Host
           Get-NetTCPConnection -State Listen -LocalPort 8080, 8081 -ErrorAction SilentlyContinue | Format-Table -AutoSize | Out-String | Write-Host
+          foreach ($u in 'http://127.0.0.1:8080/api/status', 'http://localhost:8080/api/status', 'http://127.0.0.1:8081/api/status') {
+            Write-Host "=== curl $u"; & curl.exe -sS -m 20 -o NUL -w "HTTP %{http_code} in %{time_total}s`n" $u
+          }
           Write-Host '=== run the server by hand with the bundled Python (20 s)'
           $app = "$env:ProgramFiles\ArkanWMS"
           if (Test-Path "$app\python\python.exe") {
             $env:WMS_PORT = '8095'; $env:WMS_DATA = Join-Path $env:RUNNER_TEMP 'diagdata'
             $pp = Start-Process -FilePath "$app\python\python.exe" -ArgumentList "`"$app\server.py`"", '--no-browser' -WorkingDirectory $app -RedirectStandardOutput "$env:RUNNER_TEMP\o.txt" -RedirectStandardError "$env:RUNNER_TEMP\e.txt" -PassThru
-            Start-Sleep -Seconds 20; if (-not $pp.HasExited) { $pp.Kill() }
+            Start-Sleep -Seconds 15
+            & curl.exe -sS -m 20 -o NUL -w "manual server: HTTP %{http_code} in %{time_total}s`n" 'http://127.0.0.1:8095/api/status'
+            if (-not $pp.HasExited) { $pp.Kill() }
             Get-Content "$env:RUNNER_TEMP\o.txt", "$env:RUNNER_TEMP\e.txt" -ErrorAction SilentlyContinue | Select-Object -Last 60
           }
 
