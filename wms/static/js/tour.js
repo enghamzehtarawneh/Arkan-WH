@@ -226,8 +226,10 @@ function tourMenuOutside(e) { const m = $('#tour-menu'); if (m && !m.contains(e.
 function tourMenuEsc(e) { if (e.key === 'Escape') tourMenuClose(); }
 function tourMenuClose() { const m = $('#tour-menu'); if (m) m.remove(); document.removeEventListener('click', tourMenuOutside); document.removeEventListener('keydown', tourMenuEsc); }
 
-/* ---------------------------------------------------------------- الترحيب أول دخول (مرة واحدة لكل مستخدم) */
+/* ---------------------------------------------------------------- الترحيب أول دخول (مرة واحدة لكل مستخدم)
+   قرار حمزة 2026-12-12: الترحيب في نسخة التدريب فقط؛ النظام الحقيقي يبقى فيه زر «؟» للجولات بلا ترحيب */
 async function tourWelcome(tries) {
+  if (!isTraining()) return;
   const mine = tourMain(); if (!mine) return;
   if ($('.rd-shift') || $('#modals .overlay')) { if ((tries || 0) < 120) setTimeout(() => { if (App.user) tourWelcome((tries || 0) + 1); }, 1000); return; }   // بعد مذكرة الوردية أو أي نافذة مفتوحة
   const st = await tourState(); if (st.seen || $('#tour-welcome') || !App.user) return;
