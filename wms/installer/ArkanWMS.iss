@@ -127,6 +127,8 @@ begin
   Result := -1;
   if GetSpaceOnDisk64(AddBackslash(ExtractFileDrive(Dir)), Free, Total) then
     Result := Free div (1024 * 1024);
+end;
+
 function TrainDir(Param: String): String;
 begin
   // a sibling folder: <program folder>-Training (the updater finds it by this name)
