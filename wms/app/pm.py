@@ -61,13 +61,16 @@ def save_plans(conn, user, mid, plans):
             if q <= EPS:
                 raise AppError('صيانة %d ساعة، السطر %d: الكمية يجب أن تكون أكبر من صفر' % (iv, k))
             items.append((iid, q, text(ln.get('notes'), 150)))
-        clean.append((iv, 1 if p.get('active', True) not in (0, '0', False) else 0, text(p.get('label'), 60), items))
+        months = int(num((p or {}).get('months') or 0, 'المدة بالأشهر', min_value=0))
+        if months > 60:
+            raise AppError('صيانة %d ساعة: المدة بالأشهر يجب ألا تزيد على 60' % iv)
+        clean.append((iv, 1 if p.get('active', True) not in (0, '0', False) else 0, text(p.get('label'), 60), items, months))
     old = [r['id'] for r in all_rows(conn, 'SELECT id FROM pm_plans WHERE machine_id=?', (mid,))]
     for pid in old:
         conn.execute('DELETE FROM pm_plan_items WHERE plan_id=?', (pid,))
     conn.execute('DELETE FROM pm_plans WHERE machine_id=?', (mid,))
-    for iv, active, label, items in clean:
-        pid = conn.execute('INSERT INTO pm_plans(machine_id, interval, label, active) VALUES (?,?,?,?)', (mid, iv, label, active)).lastrowid
+    for iv, active, label, items, months in clean:
+        pid = conn.execute('INSERT INTO pm_plans(machine_id, interval, label, active, months) VALUES (?,?,?,?,?)', (mid, iv, label, active, months)).lastrowid
         for iid, q, n in items:
             conn.execute('INSERT INTO pm_plan_items(plan_id, item_id, qty, notes) VALUES (?,?,?,?)', (pid, iid, q, n))
     audit(conn, user, 'update', 'pm_plan', mid, 'برامج صيانة %s: %s' % (m['code'], '، '.join(str(c[0]) for c in clean)))
@@ -79,7 +82,7 @@ def copy_plans(conn, user, src_id, targets):
     src = get_plans(conn, src_id)
     if not src['plans']:
         raise AppError('لا توجد برامج صيانة في الآلية المصدر')
-    payload = [{'interval': p['interval'], 'active': p['active'], 'label': p['label'],
+    payload = [{'interval': p['interval'], 'active': p['active'], 'label': p['label'], 'months': p.get('months') or 0,
                 'items': [{'item_id': i['item_id'], 'qty': i['qty'], 'notes': i['notes']} for i in p['items']]} for p in src['plans']]
     done = []
     for t in targets or []:
@@ -160,7 +163,7 @@ def kit(conn, mid, level):
 
 
 def machine_due(conn, m):
-    plans = all_rows(conn, 'SELECT interval FROM pm_plans WHERE machine_id=? AND active=1 ORDER BY interval', (m['id'],))
+    plans = all_rows(conn, 'SELECT interval, months FROM pm_plans WHERE machine_id=? AND active=1 ORDER BY interval', (m['id'],))
     ivs = [p['interval'] for p in plans]
     if not ivs:
         return None
@@ -177,10 +180,30 @@ def machine_due(conn, m):
     est = (datetime.date.fromisoformat(today()) + datetime.timedelta(days=max(0, remaining) / rate)).isoformat() if rate else ''
     small = ivs[0]
     state = 'overdue' if remaining < 0 else 'due' if remaining <= min(50, small * 0.2) else 'soon' if remaining <= min(150, small * 0.6) else 'ok'
+    # «أو كل X أشهر، أيهما أسبق»: الآلية المتوقفة أو قليلة التشغيل تستحق صيانتها بمرور المدة
+    due_date, days_left = '', None
+    tday = datetime.date.fromisoformat(today())
+    for p in plans:
+        if not p.get('months'):
+            continue
+        ld = next((s['date'] for s in services if str(p['interval']) in (s['intervals'] or '').split(',')), None)
+        if not ld:
+            continue
+        y, mo = divmod(int(ld[5:7]) - 1 + p['months'], 12)
+        dd = datetime.date(int(ld[:4]) + y, mo + 1, 1)
+        dd = dd.replace(day=min(int(ld[8:10]), (dd.replace(month=dd.month % 12 + 1, year=dd.year + (dd.month == 12)) - datetime.timedelta(days=1)).day))
+        if not due_date or dd.isoformat() < due_date:
+            due_date = dd.isoformat()
+    if due_date:
+        days_left = (datetime.date.fromisoformat(due_date) - tday).days
+        dstate = 'overdue' if days_left < 0 else 'due' if days_left <= 7 else 'soon' if days_left <= 30 else 'ok'
+        order = {'overdue': 0, 'due': 1, 'soon': 2, 'ok': 3}
+        if order[dstate] < order[state]:
+            state = dstate
     last = services[0] if services else None
     return {'machine_id': m['id'], 'code': m['code'], 'type': m['type'], 'model': m['model'], 'hour_meter': cur, 'intervals': ivs,
             'next_level': level, 'due_at': due_at, 'left_hours': r6(remaining), 'rate': r6(rate) if rate else None, 'est_date': est,
-            'state': state, 'last_no': last['no'] if last else '', 'last_date': last['date'] if last else '',
+            'state': state, 'due_date': due_date, 'days_left': days_left, 'last_no': last['no'] if last else '', 'last_date': last['date'] if last else '',
             'last_level': last['level'] if last else None, 'last_hm': last['hour_meter'] if last else None,
             'meter_date': scalar(conn, 'SELECT MAX(date) FROM meter_readings WHERE machine_id=?', (m['id'],)) or ''}
 

@@ -721,6 +721,8 @@ def load(conn, admin):
         conn.execute("UPDATE get_sets SET supplier='الوكيل المعتمد لمعدات كاتربلر' WHERE supplier=''")
         from . import pm as pm_mod
         pm_mod.seed_demo(conn, admin, PM)    # برامج الصيانة الوقائية وعدادات وعينات زيت تجريبية
+        from . import fleet as fleet_mod
+        fleet_mod.seed_demo(conn, admin, rnd, end)    # تشغيل يومي بورديتين وأعطال تجريبية لبوابة الأسطول
     finally:
         core.now = real_now
     return True

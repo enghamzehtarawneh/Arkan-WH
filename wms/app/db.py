@@ -658,6 +658,8 @@ def init():
         oils.setup(conn)
         from . import ux
         ux.setup(conn)
+        from . import fleet
+        fleet.setup(conn)
         for k, v in DEFAULT_SETTINGS.items():
             conn.execute('INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)', (k, v))
         # التكلفة بالسعر الإفرادي لكل توريد (FIFO): إعادة احتساب الحركات السابقة مرة واحدة على الجهاز الرئيسي
