@@ -17,7 +17,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, quote, urlparse
 
-from . import agent, backup, health, ux, comp, getools, notify, replica, selfupdate, tires, tyreflow, config, core, db, demo, extra, importer, oils, pm, integrity, reports, scanner, training, units, xlsx
+from . import agent, backup, health, ux, comp, fleet, fleetxlsx, getools, notify, replica, selfupdate, tires, tyreflow, config, core, db, demo, extra, importer, oils, pm, integrity, reports, scanner, training, units, xlsx
 from .core import AppError, int_or_none, text
 
 ROUTES = []
@@ -25,7 +25,7 @@ COOKIE = 'wms_sid'
 DEVICE_COOKIE = 'wms_device'
 DEVICE_FREE = {'/api/login', '/api/logout', '/api/setup', '/api/me/password', '/api/ai/chat', '/api/export',
                '/api/dev/recover', '/api/devices/register', '/api/notify/me', '/api/notify/me/reset', '/api/notify/me/test',
-               '/api/pm/meters', '/api/oils/entries', '/api/oils/none',
+               '/api/pm/meters', '/api/oils/entries', '/api/oils/none', '/api/fleet/day', '/api/fleet/wo',
                '/api/shift-notes', '/api/shift-notes/ack', '/api/me/prefs/dash_widgets', '/api/me/prefs/tours'}  # العدادات ونموذج الزيوت مسموحة من أي جهاز (الهاتف)؛ الصرف والاعتماد من الجهاز المعتمد فقط
 STOCK_PREFIX = ('/api/vouchers', '/api/units', '/api/stocktakes', '/api/import', '/api/repairs', '/api/tyres')
 MIME = {'.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -1831,7 +1831,7 @@ def r_logo_reset(ctx):
     return {'ok': True}
 
 
-BUSINESS_TABLES = ['request_refs', 'waste_pickups', 'lube_entries', 'lube_days', 'model_compartments', 'tire_depths', 'tire_specs', 'get_events', 'get_sets', 'comp_events', 'machine_components', 'comp_templates', 'oil_samples', 'pm_services', 'pm_plan_items', 'pm_plans', 'meter_readings', 'work_completions', 'login_fails', 'devices', 'unit_events', 'units', 'stock_ledger', 'voucher_lines', 'invoice_charges', 'payments', 'pr_lines', 'stocktake_lines', 'status_history', 'attachments',
+BUSINESS_TABLES = ['fleet_ops', 'request_refs', 'waste_pickups', 'lube_entries', 'lube_days', 'model_compartments', 'tire_depths', 'tire_specs', 'get_events', 'get_sets', 'comp_events', 'machine_components', 'comp_templates', 'oil_samples', 'pm_services', 'pm_plan_items', 'pm_plans', 'meter_readings', 'work_completions', 'login_fails', 'devices', 'unit_events', 'units', 'stock_ledger', 'voucher_lines', 'invoice_charges', 'payments', 'pr_lines', 'stocktake_lines', 'status_history', 'attachments',
                    'vouchers', 'invoices', 'purchase_requests', 'work_orders', 'stocktakes', 'items', 'machines', 'employees',
                    'suppliers', 'categories', 'counters', 'audit_log']
 
@@ -1928,6 +1928,133 @@ def r_wc_update(ctx):
 def r_wc_cancel(ctx):
     with db.tx() as conn:
         return extra.cancel_wc(conn, ctx.user, ctx.pid(), ctx.body.get('reason'))
+
+
+# ================================================================ بوابة صيانة الأسطول
+FLEET_READ = ('wo_view', 'wo_manage', 'machines_view', 'machines_manage', 'reports', 'fleet_entry', 'maint_settings')
+FLEET_ENTRY = ('fleet_entry', 'wo_manage')
+
+
+@route('GET', '/api/fleet/meta', FLEET_READ)
+def r_fleet_meta(ctx):
+    with db.read() as conn:
+        return fleet.meta(conn)
+
+
+@route('GET', '/api/fleet/dashboard', FLEET_READ)
+def r_fleet_dash(ctx):
+    with db.read() as conn:
+        return fleet.dashboard(conn, ctx.query)
+
+
+@route('GET', '/api/fleet/overview', FLEET_READ)
+def r_fleet_overview(ctx):
+    with db.read() as conn:
+        return fleet.overview(conn, ctx.query)
+
+
+@route('GET', '/api/fleet/day', FLEET_READ)
+def r_fleet_day(ctx):
+    with db.read() as conn:
+        return fleet.day_sheet(conn, ctx.query)
+
+
+@route('POST', '/api/fleet/day', FLEET_ENTRY)
+def r_fleet_day_save(ctx):
+    with db.tx() as conn:
+        return core.once(conn, ctx.user, ctx.body.get('client_ref'), 'fleet_day', _ref_payload(ctx.body), lambda: fleet.save_day(conn, ctx.user, ctx.body))
+
+
+@route('DELETE', '/api/fleet/ops/:id', FLEET_ENTRY)
+def r_fleet_op_del(ctx):
+    with db.tx() as conn:
+        return fleet.delete_op(conn, ctx.user, ctx.pid())
+
+
+@route('GET', '/api/fleet/wo', FLEET_READ)
+def r_fleet_wo_list(ctx):
+    with db.read() as conn:
+        return fleet.list_wo(conn, ctx.query)
+
+
+@route('GET', '/api/fleet/wo/:id', FLEET_READ)
+def r_fleet_wo_get(ctx):
+    with db.read() as conn:
+        return fleet.get_wo(conn, ctx.pid())
+
+
+@route('POST', '/api/fleet/wo', FLEET_ENTRY)
+def r_fleet_wo_new(ctx):
+    with db.tx() as conn:
+        return core.once(conn, ctx.user, ctx.body.get('client_ref'), 'fleet_wo', _ref_payload(ctx.body), lambda: fleet.create_wo(conn, ctx.user, ctx.body))
+
+
+@route('PUT', '/api/fleet/wo/:id', FLEET_ENTRY)
+def r_fleet_wo_upd(ctx):
+    with db.tx() as conn:
+        return fleet.update_wo(conn, ctx.user, ctx.pid(), ctx.body)
+
+
+@route('POST', '/api/fleet/wo/:id/close', FLEET_ENTRY)
+def r_fleet_wo_close(ctx):
+    with db.tx() as conn:
+        return fleet.close_wo(conn, ctx.user, ctx.pid(), ctx.body)
+
+
+@route('POST', '/api/fleet/wo/:id/cancel', 'wo_manage')
+def r_fleet_wo_cancel(ctx):
+    with db.tx() as conn:
+        return fleet.cancel_wo(conn, ctx.user, ctx.pid(), ctx.body.get('reason'))
+
+
+@route('GET', '/api/fleet/register', FLEET_READ)
+def r_fleet_register(ctx):
+    with db.read() as conn:
+        return fleet.register(conn, ctx.query)
+
+
+@route('PUT', '/api/fleet/register/:id', ('machines_manage', 'maint_settings'))
+def r_fleet_register_save(ctx):
+    with db.tx() as conn:
+        return fleet.save_register(conn, ctx.user, ctx.pid(), ctx.body)
+
+
+@route('GET', '/api/fleet/components', FLEET_READ)
+def r_fleet_comps(ctx):
+    with db.read() as conn:
+        return {'rows': fleet.components(conn, ctx.query), 'templates': fleet.life_templates(conn)}
+
+
+@route('PUT', '/api/fleet/life', 'maint_settings')
+def r_fleet_life(ctx):
+    with db.tx() as conn:
+        return fleet.save_life(conn, ctx.user, ctx.body)
+
+
+@route('GET', '/api/fleet/parts', FLEET_READ)
+def r_fleet_parts(ctx):
+    with db.read() as conn:
+        return fleet.parts_availability(conn, ctx.query)
+
+
+@route('GET', '/api/fleet/settings', FLEET_READ)
+def r_fleet_settings(ctx):
+    with db.read() as conn:
+        return fleet.get_settings(conn)
+
+
+@route('PUT', '/api/fleet/settings', 'maint_settings')
+def r_fleet_settings_save(ctx):
+    with db.tx() as conn:
+        return fleet.save_settings(conn, ctx.user, ctx.body)
+
+
+@route('GET', '/api/fleet/export', FLEET_READ)
+def r_fleet_export(ctx):
+    core.need(ctx.user, 'export')
+    with db.read() as conn:
+        data, name = fleetxlsx.export(conn, ctx.query, costs=core.has(ctx.user, 'costs_view'))
+    return FileResponse(data, name, XLSX_MIME)
 
 
 # ================================================================ الزيوت والشحوم والسوائل

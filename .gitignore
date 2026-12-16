@@ -38,3 +38,4 @@ Thumbs.db
 !project-files/**/*.zip
 !project-files/**/*.patch
 !project-files/**/*.diff
+tools/shots/

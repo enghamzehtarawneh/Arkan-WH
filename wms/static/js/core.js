@@ -61,7 +61,7 @@ function can(...perms) {
 }
 /* صلاحية المستخدم بغضّ النظر عن اعتماد الجهاز — لما هو مسموح من الهاتف (العدادات) */
 /* صفحات مسموحة من أي جهاز (الهاتف) لمن يملك الصلاحية */
-const ANY_DEVICE_ROUTES = ['/pm/meters', '/oils/entry'];
+const ANY_DEVICE_ROUTES = ['/pm/meters', '/oils/entry', '/fleet'];
 function hasPerm(...perms) { const u = App.user; return !!u && perms.some(p => u.role === 'developer' || u.role === 'admin' || (u.perms || []).includes(p)); }
 const isAdmin = () => App.user && (App.user.role === 'admin' || App.user.role === 'developer');
 const isDev = () => App.user && App.user.role === 'developer';
@@ -546,11 +546,13 @@ async function navigate() {
 }
 window.addEventListener('hashchange', navigate);
 function firstPage() { const n = navItems().find(x => !x.sec); return n ? n.href.slice(1) : '/about'; }
-function navItems() {
-  const I = [
+/* كل عناصر القائمة دون فلترة الصلاحيات (تستخدمها أيضاً شاشة «لماذا هذا النظام» لأسماء الشاشات) */
+function navAll() {
+  return [
     { sec: 'الرئيسية' },
     { href: '#/dashboard', ic: 'home', t: 'لوحة التحكم', p: ['dashboard'] },
     { href: '#/search', ic: 'search', t: 'البحث الشامل' },
+    { href: '#/why', ic: 'info', t: 'لماذا هذا النظام' },
     { href: '#/assistant', ic: 'spark', t: 'المساعد «عيد»', p: ['assistant'] },
     { sec: 'المستودع' },
     { href: '#/inventory', ic: 'clip', t: 'الأرصدة والمواقع', p: ['items_view'] },
@@ -594,6 +596,7 @@ function navItems() {
     { href: '#/oils/forecast', ic: 'cart', t: 'احتياج الشهر', p: ['wo_view', 'wo_manage', 'machines_view', 'machines_manage', 'reports', 'issue_create', 'maint_settings'] },
     { href: '#/oils/setup', ic: 'gear', t: 'إعداد الزيوت والحجرات', p: ['maint_settings'] },
     { sec: 'الآليات والتقارير' },
+    { href: '#/fleet', ic: 'chart', t: 'بوابة صيانة الأسطول', p: ['wo_view', 'wo_manage', 'machines_view', 'machines_manage', 'reports', 'fleet_entry', 'maint_settings'], anyDevice: true },
     { href: '#/machines', ic: 'truck', t: 'الآليات والسيارات', p: ['machines_view'] },
     { href: '#/costs', ic: 'chart', t: 'مركز كلف الآليات', p: ['reports'], all: ['reports', 'costs_view'] },
     { href: '#/costs/log', ic: 'doc', t: 'سجل صرف الآلية', p: ['machines_view', 'reports', 'costs_view'] },
@@ -606,6 +609,9 @@ function navItems() {
     { href: '#/master?tab=categories', ic: 'box', t: 'الفئات والأقسام', p: ['master_data'] },
     { href: '#/about', ic: 'info', t: 'حول النظام والمساعدة' }
   ];
+}
+function navItems() {
+  const I = navAll();
   const out = []; let pendingSec = null;
   I.forEach(x => {
     if (x.sec) { pendingSec = x; return; }

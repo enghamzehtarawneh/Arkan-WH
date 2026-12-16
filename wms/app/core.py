@@ -38,7 +38,8 @@ PERM_GROUPS = [
     ('الفواتير', [('invoices_view', 'عرض الفواتير'), ('invoices_manage', 'تسجيل وتعديل الفواتير ومرفقاتها'),
                   ('payments', 'تسجيل وحذف الدفعات')]),  # مخفية في الواجهة: السداد من إدارة الشركة
     ('الصيانة الفنية', [('wo_view', 'عرض الصيانة والعينات والإطارات'), ('wo_manage', 'تسجيل الصيانة والعدادات والعينات والإطارات ونماذج الزيوت'),
-                        ('maint_settings', 'إعدادات الصيانة: برامج الصيانة، والسوائل وحجرات الموديلات، ونقاط التزويد')]),
+                        ('maint_settings', 'إعدادات الصيانة: برامج الصيانة، والسوائل وحجرات الموديلات، ونقاط التزويد'),
+                        ('fleet_entry', 'إدخال التشغيل اليومي وبلاغات الأعطال (بوابة الأسطول)')]),
     ('الإطارات والقطع المستعملة والإصلاحات', [('units_view', 'عرض سجل الإطارات والقطع المستعملة والإصلاحات'),
                                               ('units_manage', 'تسجيل وتركيب وفك الإطارات والقطع وإرسالها للإصلاح')]),
     ('الجرد', [('stocktake', 'إنشاء الجرد وإدخال الكميات المعدودة'), ('stocktake_approve', 'اعتماد الجرد وترحيل الفروقات')]),
@@ -53,10 +54,10 @@ TEMPLATES = {
         'external_view', 'pr_view', 'pr_approve', 'invoices_view', 'wo_view', 'stocktake_approve', 'reports', 'audit_view', 'units_view']},
     'maint_manager': {'label': 'مدير الصيانة', 'perms': [
         'dashboard', 'sys_status', 'costs_view', 'assistant', 'export', 'items_view', 'machines_view', 'machines_manage', 'vouchers_view',
-        'pr_view', 'pr_create', 'pr_approve', 'wo_view', 'wo_manage', 'maint_settings', 'reports', 'master_data', 'units_view', 'units_manage']},
+        'pr_view', 'pr_create', 'pr_approve', 'wo_view', 'wo_manage', 'maint_settings', 'reports', 'master_data', 'units_view', 'units_manage', 'fleet_entry']},
     'mech_engineer': {'label': 'مهندس ميكانيك', 'perms': [
         'dashboard', 'costs_view', 'assistant', 'export', 'items_view', 'machines_view', 'machines_manage', 'vouchers_view',
-        'pr_view', 'pr_create', 'wo_view', 'wo_manage', 'maint_settings', 'reports', 'units_view', 'units_manage']},
+        'pr_view', 'pr_create', 'wo_view', 'wo_manage', 'maint_settings', 'reports', 'units_view', 'units_manage', 'fleet_entry']},
     'store_manager': {'label': 'مدير مستودع', 'perms': [
         'dashboard', 'costs_view', 'assistant', 'export', 'items_view', 'items_manage', 'machines_view', 'issue_create',
         'receipt_create', 'return_create', 'adjust_create', 'vouchers_view', 'vouchers_cancel', 'backdate', 'external_view',
@@ -70,7 +71,7 @@ TEMPLATES = {
         'items_view', 'machines_view', 'issue_create', 'return_create', 'stocktake', 'units_view']},
     'maintenance': {'label': 'مشرف صيانة', 'perms': [
         'dashboard', 'assistant', 'items_view', 'machines_view', 'machines_manage', 'vouchers_view', 'pr_view', 'pr_create',
-        'wo_view', 'wo_manage', 'reports', 'units_view', 'units_manage']},
+        'wo_view', 'wo_manage', 'reports', 'units_view', 'units_manage', 'fleet_entry']},
     'accountant': {'label': 'محاسب', 'perms': [
         'dashboard', 'costs_view', 'export', 'items_view', 'machines_view', 'vouchers_view', 'pr_view', 'invoices_view',
         'invoices_manage', 'payments', 'reports', 'master_data', 'units_view']},
