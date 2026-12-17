@@ -87,7 +87,9 @@ a { color: var(--brand); }
 #sys-warn details { padding: 8px 22px; }
 #sys-warn summary { cursor: pointer; font-weight: 600; color: var(--warn); list-style: none; display: flex; align-items: center; gap: 8px; min-height: 28px; }
 #sys-warn summary::-webkit-details-marker { display: none; }
-#sys-warn summary .go { margin-inline-start: auto; font-weight: 600; color: var(--ink); text-decoration: underline; }
+#sys-warn { position: relative; }
+#sys-warn > .go { position: absolute; inset-inline-end: 22px; top: 8px; min-height: 28px; min-width: 24px; display: inline-flex; align-items: center; font-weight: 600; color: var(--ink); text-decoration: underline; }
+#sys-warn.has-go summary { padding-inline-end: 8.5em; }
 #sys-warn details > div { padding: 6px 0 2px; color: var(--ink-2); }
 
 /* ---------- رأس الصفحة ---------- */
@@ -202,7 +204,7 @@ input:focus, select:focus, textarea:focus { outline: 3px solid color-mix(in srgb
   .kpi { padding: 12px; }
   .kpi .v { font-size: 22px; overflow-wrap: anywhere; }
   .kpi .l { font-size: 12.5px; }
-  #sys-warn details { padding: 8px 14px; }
+  #sys-warn details { padding: 8px 14px; } #sys-warn > .go { inset-inline-end: 14px; }
   /* الجداول → بطاقات */
   table.rd-cards, table.rd-cards tbody, table.rd-cards tr, table.rd-cards td { display: block; width: 100%; }
   table.rd-cards thead { display: none; }
@@ -560,6 +562,7 @@ body.tour-on #eid-greet, body:has(#tour-welcome) #eid-greet { display: none !imp
 .fl-sitebar { display: flex; gap: 4px; border-bottom: 2px solid var(--brand); margin: 4px 0 10px; flex-wrap: wrap; }
 .fl-sitebar a { padding: 8px 16px; font-weight: 600; border: 1px solid var(--line); border-bottom: 0; background: var(--surface-2); color: var(--ink); border-radius: var(--r-md) var(--r-md) 0 0; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
 .fl-sitebar a.on { background: var(--brand); color: var(--header-ink); border-color: var(--brand); }
+[data-theme="dark"] .fl-sitebar a.on { color: var(--p-g950); }
 .fl-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-inline-end: 6px; vertical-align: -1px; }
 .fl-sw.fl-s1 { background: var(--fl-1); } .fl-sw.fl-s2 { background: var(--fl-2); } .fl-sw.fl-s3 { background: var(--fl-3); } .fl-sw.fl-s4 { background: var(--fl-4); }
 .fl-chart .fl-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }

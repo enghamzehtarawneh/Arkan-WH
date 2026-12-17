@@ -40,7 +40,7 @@ MODE = (os.environ.get('WMS_MODE') or _get('server', 'mode', '')).strip().lower(
 TRAINING = MODE == 'training'
 OPEN_BROWSER = (_get('server', 'open_browser', 'yes').lower() not in ('no', '0', 'false'))
 
-VERSION = '1.0.0-20261217'
+VERSION = '1.0.0-20261217.2'
 DEVELOPER = 'Eng. Hamzeh N. Tarawneh'
 DEVELOPER_AR = 'برمجة وتطوير: Eng. Hamzeh N. Tarawneh'
 MAX_BODY = 40 * 1024 * 1024          # أقصى حجم طلب (للمرفقات)
