@@ -17,7 +17,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, quote, urlparse
 
-from . import agent, backup, health, ux, comp, fleet, fleetxlsx, getools, notify, replica, selfupdate, tires, tyreflow, config, core, db, demo, extra, importer, oils, pm, integrity, reports, scanner, training, units, xlsx
+from . import agent, backup, health, ux, comp, fleet, fleetxlsx, getools, notify, replica, selfupdate, tires, tyreflow, config, core, db, demo, extra, importer, oils, pm, integrity, reports, scanner, sosimport, training, units, xlsx
 from .core import AppError, int_or_none, text
 
 ROUTES = []
@@ -2271,7 +2271,8 @@ PM_READ = ('machines_view', 'wo_view', 'wo_manage', 'machines_manage', 'issue_cr
 
 @route('GET', '/api/pm/meta', PM_READ)
 def r_pm_meta(ctx):
-    return pm.meta()
+    with db.read() as conn:
+        return pm.meta(conn)
 
 
 @route('GET', '/api/pm/due', PM_READ)
@@ -2368,6 +2369,30 @@ def r_pm_sample_save(ctx):
 def r_pm_sample_del(ctx):
     with db.tx() as conn:
         return pm.delete_sample(conn, ctx.user, ctx.pid())
+
+
+@route('POST', '/api/pm/sos-read', ('wo_manage', 'machines_manage'))
+def r_pm_sos_read(ctx):
+    """قراءة تقرير S.O.S (PDF) ← نموذج معبّأ للمعاينة. لا يحفظ شيئاً"""
+    raw = _decode_upload(ctx.body, config.MAX_ATTACHMENT)
+    with db.read() as conn:
+        r = sosimport.preview(conn, ctx.user, raw, ctx.body.get('machine_id'), text(ctx.body.get('compartment'), 60))
+    r['filename'] = os.path.basename(text(ctx.body.get('filename'), 200).replace('\\', '/')) or 'sos.pdf'
+    return r
+
+
+@route('POST', '/api/pm/sos-import', ('wo_manage', 'machines_manage'))
+def r_pm_sos_import(ctx):
+    """حفظ العينة بعد مراجعة المستخدم، ثم إرفاق ملف التقرير بها تلقائياً"""
+    raw = _decode_upload(ctx.body, config.MAX_ATTACHMENT)
+    fname = os.path.basename(text(ctx.body.get('filename'), 200).replace('\\', '/')) or 'sos.pdf'
+    if os.path.splitext(fname)[1].lower() != '.pdf':
+        fname += '.pdf'
+    with db.tx() as conn:
+        r = sosimport.commit(conn, ctx.user, ctx.body)
+    r['attachment_id'] = _store_attachment(ctx.user, 'sos', r['id'], fname, raw, '.pdf')
+    r['copy'] = archive_attachment('sos', r['id'], fname, raw)
+    return r
 
 
 @route('GET', '/api/pm/samples-pending', PM_READ)

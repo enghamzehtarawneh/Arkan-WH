@@ -128,7 +128,8 @@ class T03Breakdowns(unittest.TestCase):
             w2 = fleet.create_wo(c, ENG, {'machine_id': m['id'], 'description': 'فحص', 'is_down': 0})
             self.assertRaises(AppError, fleet.cancel_wo, c, ENG, w2['id'], '')
             fleet.cancel_wo(c, ENG, w2['id'], 'بلاغ مكرر')
-            dash = fleet.dashboard(c, {'from': today, 'to': today})
+            # البلاغ يُؤرَّخ بيوم بداية التوقف (قبل 5 ساعات): قبل الساعة 5 صباحاً يكون أمس، فالمدى من يوم البداية حتى اليوم
+            dash = fleet.dashboard(c, {'from': start[:10], 'to': today})
             self.assertTrue(any(b['category'] == 'engine' for b in dash['by_category']))
 
 
