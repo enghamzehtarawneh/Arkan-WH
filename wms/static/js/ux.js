@@ -183,7 +183,7 @@ function uxPop(anchor, html) {
   return p;
 }
 const uxIt = (lvl, ic, title, sub, go_, href, attrs) => '<a class="it ' + lvl + '" href="' + (href || '#/dashboard') + '"' + (attrs || '') + '><span class="ico">' + icon(ic, 18) + '</span><span class="tx"><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><span class="go">' + esc(go_ == null ? '' : go_) + '</span></a>';
-const TASK_IC = { oil_missing: 'drop', pr_pending: 'cart', pm_due: 'wrench', low_stock: 'box', pending_invoices: 'inv', stocktakes: 'clip', tyres_due: 'tire', tyres_fit: 'tire', backup: 'db' };
+const TASK_IC = { oil_missing: 'drop', pr_pending: 'cart', pm_due: 'wrench', low_stock: 'box', pending_invoices: 'inv', stocktakes: 'clip', tyres_due: 'tire', tyres_fit: 'tire', readiness: 'check', backup: 'db' };
 function uxTaskText(r) {
   const L = (r.names || []).join(uxSep());
   switch (r.key) {
@@ -195,6 +195,7 @@ function uxTaskText(r) {
     case 'stocktakes': return [T('جرد مفتوح لم يُعتمد'), ''];
     case 'tyres_due': return [T('إطارات مستحقة الاستبدال'), ''];
     case 'tyres_fit': return [T('إطارات مصروفة بانتظار تأكيد التركيب'), ''];
+    case 'readiness': return [T('ثغرات في جاهزية البيانات'), T('أصناف وآليات تنقصها بيانات تؤثر على التكلفة والتنبيهات')];
     case 'backup': return [T('النسخة الاحتياطية'), r.hours == null ? T('لا توجد نسخة بعد') : T('آخر نسخة قبل {0} ساعة', numf(r.hours, 1))];
   }
   return [r.key, ''];

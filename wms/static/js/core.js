@@ -588,6 +588,7 @@ function navAll() {
     { href: '#/stocktakes', ic: 'clip', t: 'الجرد الفعلي (عدّ المخزون)', p: ['stocktake', 'stocktake_approve'] },
     { href: '#/card', ic: 'card', t: 'بطاقة حركة مادة', p: ['items_view'] },
     { href: '#/import', ic: 'up', t: 'استيراد البيانات (الجرد والآليات)', p: ['items_manage', 'machines_manage'] },
+    { href: '#/readiness', ic: 'check', t: 'جاهزية البيانات', p: ['items_manage', 'machines_manage'] },
     { sec: 'الحركة' },
     { href: '#/vouchers/new/IN', ic: 'in', t: 'استلام (سند إدخال)', p: ['receipt_create'] },
     { href: '#/vouchers/new/OUT', ic: 'out', t: 'صرف (آلية / نقطة زيوت)', p: ['issue_create'], cta: true },

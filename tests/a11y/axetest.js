@@ -20,6 +20,7 @@ const SCREENS = [
   ['الإدخال / Receipt (IN)', '/vouchers/new/IN'],
   ['الإصلاحات / Repairs', '/repairs'],
   ['الزيوت والسوائل / Oils', '/oils'],
+  ['جاهزية البيانات / Data readiness', '/readiness'],
   // ما يُضاف بعد فتح الشاشة: نافذة، وصف في جدول
   ['نافذة إضافة صنف / Add-item modal', '/items', async p => { await p.locator('#i-add').click(); await p.locator('#modals .overlay').last().waitFor(); }],
   ['سطر في سند الصرف / Issue line row', '/vouchers/new/OUT', async p => { const sc = p.locator('#v-scan input'); await sc.fill('1R-0750'); await sc.press('Enter'); await p.locator('#v-lines tr[data-i]').first().waitFor({ timeout: 6000 }); }],

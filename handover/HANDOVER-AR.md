@@ -416,3 +416,12 @@
 - قرار حمزة («3» = الاثنان معاً). جدول `machine_compartments(machine_id, compartment, fluid_id, capacity_l, interval_h, sort, UNIQUE(machine_id, compartment))` في `oils.SCHEMA`، ومضاف إلى `BUSINESS_TABLES`.
 - `oils.machine_specs` = حجرات الموديل + الإضافية (`extra=1`)، فيشملها نموذج الزيوت اليومي (فحص نوع السائل عبر `machine_spec`) و`pm_fluids`. `pm.machine_compartments` يغذّي قبول الحجرة في العينات و`sosimport.compartments_for`. اسم الإضافية لا يكرر اسماً في حجرات الموديل.
 - التحويل: `GET/POST /api/pm/sos-legacy` (`maint_settings`). حجرة واحدة مطابقة بالكلمات ← تلقائي؛ أكثر من واحدة (أيسر/أيمن) أو لا شيء ← قائمة مراجعة؛ موديل بلا حجرات ← تبقى. لا يحوّل مرتين، ويسجل في التدقيق.
+
+## 29) بناء 1.0.0-20261217.4 — فحص جاهزية البيانات (2026-12-17)
+- طلب حمزة بعد دراسة في قناة جانبية. بلا تغيير مخطط ولا FIFO ولا صلاحيات.
+- المعاينة: `POST /api/import/items/preview` (`items_manage`) يشغّل `importer.import_items(..., dry_run=True)`: نفس منطق الاستيراد داخل `SAVEPOINT imp_preview` ثم `ROLLBACK TO` (بلا `create_voucher` وبلا تدقيق). يُرجع `warnings`/`warning_counts` بالمفاتيح `unpriced`, `no_loc`, `no_min`. الترحيل يبقى `POST /api/import/items` (لم يتغير عقده).
+- اسم المفتاح `unpriced` لا `zero_cost`: `strip_money` يحذف أي مفتاح رقمي ينتهي بـ `_cost`.
+- `app/readiness.py`: `GET /api/readiness[?ignored=1]` و`POST /api/readiness/ignore {check,id,ignored}` (`items_manage` أو `machines_manage`). البنود: `unpriced` (qty>0 و`avg_cost`=0)، `no_min`، `no_plan`، `no_model_rate` (معدل التشغيل = `pm.usage_rate`)، `no_loc`. يستثني `fleet='cost_center'`. التجاهل في `settings.readiness_ignored` (JSON)، ويُنظَّف عند كل كتابة.
+- «مهامي»: مفتاح `readiness` في `ux.tasks` لمن `items_manage` أو `role='maint_manager'`.
+- اختبارات: `tests/test_readiness.py` (12)، وخطوتان في `uitest.js` (معاينة الاستيراد، الصفحة والتجاهل)، و`/readiness` في `tests/a11y/axetest.js` (40 فحصاً).
+

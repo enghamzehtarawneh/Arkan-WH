@@ -835,3 +835,12 @@ body.net-off #topbar { top: var(--netbar-h, 56px); }
   .set-tabs .srch { display: none; }
 }
 @media print { .set-strip, .set-tabs, .set-hazard { display: none; } }
+
+/* معاينة استيراد الأصناف (1.0.0-20261217.4) */
+.imp-w { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 10px; padding: 0 12px; }
+.imp-w.bad { border-color: #f2c3bf; border-inline-start: 4px solid var(--bad); }
+.imp-w.warn { border-inline-start: 4px solid var(--warn); }
+.imp-w > summary { cursor: pointer; padding: 10px 0; min-height: 24px; }
+.imp-w > p { margin: 0 0 8px; }
+.imp-zc { font-size: 14px; border-width: 2px; }
+.imp-act { margin-top: 12px; display: flex; gap: 8px; }
