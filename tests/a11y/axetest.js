@@ -10,7 +10,7 @@ const AXE_PATH = path.join(__dirname, 'axe.min.js');
 const AXE_SHA256 = '29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c'; // axe-core 4.14.1 (npm)
 const WMS = path.resolve(__dirname, '..', '..', 'wms', 'server.py');
 const PORT = 8795, BASE = 'http://127.0.0.1:' + PORT;
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa'];
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SCREENS = [
   ['الرئيسية / Dashboard', '/dashboard'],
   ['الأصناف / Items', '/items'],
