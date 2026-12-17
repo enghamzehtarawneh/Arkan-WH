@@ -187,7 +187,7 @@ function toast(msg, type) {
 const toastErr = e => toast(e && e.message ? e.message : String(e), 'err');
 function modal(o) {
   const ov = document.createElement('div'); ov.className = 'overlay';
-  ov.innerHTML = '<div class="modal ' + (o.size || '') + '"><div class="mh"><h3>' + esc(o.title || '') + '</h3><button class="btn ghost sm" data-x>' + icon('x') + '</button></div><div class="mb"></div><div class="mf"></div></div>';
+  ov.innerHTML = '<div class="modal ' + (o.size || '') + '"><div class="mh"><h3>' + esc(o.title || '') + '</h3><button type="button" class="btn ghost sm" data-x aria-label="' + esc(T('إغلاق')) + '" title="' + esc(T('إغلاق')) + '">' + icon('x') + '</button></div><div class="mb"></div><div class="mf"></div></div>';
   const mb = $('.mb', ov), mf = $('.mf', ov);
   if (typeof o.body === 'string') mb.innerHTML = o.body; else if (o.body) mb.appendChild(o.body);
   const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
@@ -325,6 +325,30 @@ function stl(kind, s) { const x = (ST[kind] || {})[s]; return x ? T(x[0]) : (s |
 function vtb(t) { const x = VT[t] || [t, '']; return badge(T(x[0]), x[1]); }
 function vtl(t) { return T((VT[t] || [t])[0]); }
 
+/* ------------------------------------------------ سهولة الوصول: ربط التسميات بحقولها */
+// كل <label> داخل .fld يُربط بأول حقل بعده عبر for/id (لا aria-label)، فيقرؤه قارئ الشاشة،
+// ويضع النقر على التسمية المؤشر في الحقل. يعمل على الشاشات والنوافذ والصفوف التي تُضاف لاحقاً.
+let a11yUid = 0, a11yQ = 0;
+const A11Y_CTRL = 'input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=image]), select, textarea';
+function linkLabels(root) {
+  (root || document).querySelectorAll('.fld > label:not([for])').forEach(l => {
+    if (l.querySelector(A11Y_CTRL)) return;
+    const c = l.parentElement.querySelector(A11Y_CTRL);
+    if (!c || (c.labels && c.labels.length) || c.hasAttribute('aria-label') || c.hasAttribute('aria-labelledby')) return;
+    if (!c.id) c.id = 'fl-' + (++a11yUid);
+    l.htmlFor = c.id;
+  });
+  // حقول داخل صفوف الجداول (مثل أسطر السند): التسمية هي رأس العمود الظاهر، عبر aria-labelledby
+  (root || document).querySelectorAll('table td > input:not([type=hidden]):not([aria-labelledby]):not([aria-label]), table td > select:not([aria-labelledby]):not([aria-label]), table td > textarea:not([aria-labelledby]):not([aria-label])').forEach(c => {
+    if (c.labels && c.labels.length) return;
+    const td = c.parentElement, tbl = td.closest('table'), th = tbl && tbl.tHead && tbl.tHead.rows[0] && tbl.tHead.rows[0].cells[td.cellIndex];
+    if (!th || !th.textContent.trim()) return;
+    if (!th.id) th.id = 'th-' + (++a11yUid);
+    c.setAttribute('aria-labelledby', th.id);
+  });
+}
+new MutationObserver(() => { if (!a11yQ) a11yQ = requestAnimationFrame(() => { a11yQ = 0; linkLabels(); }); }).observe(document.documentElement, { childList: true, subtree: true });
+
 /* ------------------------------------------------ الرسوم البيانية */
 function columnChart(data, o) {
   o = o || {}; if (!data.length) return '<div class="empty-state">' + T('لا توجد بيانات') + '</div>';
@@ -341,7 +365,7 @@ function columnChart(data, o) {
     g += '<g class="col" data-tip="' + esc(d.label + '\n' + (o.fmt ? o.fmt(d.value) : numf(d.value))) + '"><rect class="bar-hit" x="' + (pl + slot * i) + '" y="' + pt + '" width="' + slot + '" height="' + (H - pt - pb) + '"/>' + (path ? '<path class="bar" d="' + path + '"/>' : '') + '</g>';
     if (data.length <= 14 || i % 2 === 0) g += '<text class="ax" x="' + (x + bw / 2) + '" y="' + (H - 10) + '" text-anchor="middle">' + esc(d.short || d.label) + '</text>';
   });
-  return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img">' + g + '</svg></div>';
+  return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img"' + (o.label ? ' aria-label="' + esc(o.label) + '"' : '') + '>' + g + '</svg></div>';
 }
 function niceStep(x) { if (x <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(x))), n = x / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
 function compact(v) { const a = Math.abs(v); if (a >= 1e6) return (v / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M'; if (a >= 1e4) return Math.round(v / 1e3) + 'K'; return numf(v); }
@@ -668,6 +692,7 @@ function buildShell() {
   $('#topnav').innerHTML = topNavHTML(); bindTopNav();
   if (typeof mountEid === 'function') mountEid();
   $('#tb-title').textContent = T('نظام إدارة المستودع'); $('#tb-co').textContent = $('#brand-co').textContent;
+  $('#top .top-brand').setAttribute('aria-label', T('نظام إدارة المستودع') + ($('#brand-co').textContent ? ' — ' + $('#brand-co').textContent : ''));  // اسم الرابط يبدأ بنصه الظاهر (يبقى للرابط اسم على الهاتف حين يُخفى النص)
   $('#top-cta').innerHTML = can('issue_create') ? '<a class="btn primary" href="#/vouchers/new/OUT">' + icon('out', 16) + T('سند إخراج') + '</a>' : '';
   $('#side-foot').innerHTML = T('الإصدار') + ' ' + esc(s.version || '') + '<br>' + T('برمجة وتطوير') + ': <span class="ltr">' + esc(s.developer || '') + '</span>';
   $('#menu-btn').innerHTML = icon('menu');

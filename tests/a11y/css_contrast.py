@@ -11,8 +11,9 @@ var(), also in the dark theme ([data-theme="dark"]).
 Threshold: 4.5:1, or 3:1 when the same rule makes the text large
 (>= 24px, or >= 18.66px with font-weight >= 700).
 
-Usage: python3 tests/a11y/css_contrast.py [--strict] [--all]
-  --strict : exit 1 if any pair fails      --all : also print passing pairs
+Usage: python3 tests/a11y/css_contrast.py [--report] [--all]
+  default: strict, exit 1 if any pair fails (part of the delivery gate)
+  --report : print failures but exit 0      --all : also print passing pairs
 """
 import os
 import re
@@ -134,7 +135,7 @@ def is_large(d):
 
 
 def main(argv):
-    strict, show_all = '--strict' in argv, '--all' in argv
+    strict, show_all = '--report' not in argv, '--all' in argv
     light, dark, all_rules = {}, {}, []
     for f in FILES:
         css = strip_comments(open(os.path.join(CSS_DIR, f), encoding='utf-8').read())

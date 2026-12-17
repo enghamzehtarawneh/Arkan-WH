@@ -196,7 +196,7 @@ function tourBtn() {
   const tu = $('#top .top-user'); if (!tu || $('#tour-btn') || !toursForMe().length) return;
   const b = document.createElement('button'); b.type = 'button'; b.id = 'tour-btn'; b.className = 'tour-btn';
   b.title = T('الجولات التعليمية'); b.setAttribute('aria-label', T('الجولات التعليمية'));
-  b.innerHTML = icon('help', 18) + '<span class="tb-l">' + esc(T('الجولات التعليمية')) + '</span><span class="tb-n" hidden></span>';
+  b.innerHTML = icon('help', 18) + '<span class="tb-l">' + esc(T('الجولات التعليمية')) + '</span> <span class="tb-n" hidden></span>';
   tu.insertBefore(b, tu.firstChild);
   b.onclick = e => { e.stopPropagation(); if ($('#tour-menu')) tourMenuClose(); else tourMenuOpen(); };
   tourBadge();
@@ -205,6 +205,7 @@ async function tourBadge() {
   const n = $('#tour-btn .tb-n'); if (!n) return;
   const st = await tourState(), left = toursForMe().filter(t => !st.done[t.id]).length;
   n.hidden = !left; n.textContent = left;
+  n.parentElement.setAttribute('aria-label', T('الجولات التعليمية') + (left ? ': ' + left : ''));  // الاسم يحوي الرقم الظاهر
 }
 async function tourMenuOpen() {
   tourMenuClose(); const b = $('#tour-btn'); if (!b) return;

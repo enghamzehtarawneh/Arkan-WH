@@ -327,7 +327,7 @@ textarea { min-height: 70px; resize: vertical; }
 #top-cta { display: inline-flex; }
 #top .user-menu > .btn { color: #e9ecef; }
 #top .user-menu > .btn:hover { background: var(--steel); border-color: transparent; }
-#top .user-menu .muted { color: #a9b1bb; }
+#top .user-menu .muted { color: var(--p-cream, #F0E9C3); }
 .avatar { background: var(--machine); color: var(--machine-ink); }
 
 #topnav { display: flex; flex-wrap: wrap; align-items: stretch; padding: 0 12px; background: var(--steel); border-top: 1px solid #30363f; }
