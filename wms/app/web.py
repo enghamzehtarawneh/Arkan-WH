@@ -2407,6 +2407,19 @@ def r_pm_sos_import(ctx):
     return r
 
 
+@route('GET', '/api/pm/sos-legacy', 'maint_settings')
+def r_pm_sos_legacy(ctx):
+    """خطة تحويل العينات القديمة (المفاتيح الثابتة) إلى أسماء الحجرات — بلا حفظ"""
+    with db.read() as conn:
+        return sosimport.legacy_plan(conn, ctx.user)
+
+
+@route('POST', '/api/pm/sos-legacy', 'maint_settings')
+def r_pm_sos_legacy_apply(ctx):
+    with db.tx() as conn:
+        return sosimport.legacy_apply(conn, ctx.user, ctx.body.get('changes'))
+
+
 @route('GET', '/api/pm/samples-pending', PM_READ)
 def r_pm_samples_pending(ctx):
     with db.read() as conn:

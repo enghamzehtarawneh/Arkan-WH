@@ -342,6 +342,14 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
     const cur = rows.find(r => r.status === 'monitor'); if (!cur || cur.files !== 1) throw new Error('report not attached');
     await shot('78i-pm-sos-pdf-saved', 1);
   });
+  await step('S.O.S: convert old samples to compartment names (review list)', async () => {
+    const plan = await api('GET', '/api/pm/sos-legacy'); if (!plan.total) throw new Error('no legacy demo samples');
+    await nav('/pm/sos'); await page.locator('#so-lg').click(); await sleep(700);
+    const box = top(); if (!(await box.textContent()).includes(plan.auto.length ? plan.auto[0].to : '')) throw new Error('auto mapping not shown');
+    await shot('78j-pm-sos-legacy', 1);
+    await box.locator('.mf .btn.primary').click(); await sleep(900); await settled();
+    const after = await api('GET', '/api/pm/sos-legacy'); if (plan.auto.length && after.auto.length) throw new Error('auto rows not converted');
+  });
   await step('major components: matrix, part history, add repair, reports', async () => {
     const xb = require('fs').readFileSync(path.join(__dirname, '..', 'tests', 'fixtures', 'mc_test.xlsx')).toString('base64');
     const ri = await api('POST', '/api/comp/import', { filename: 'mc.xlsx', data: xb }); if (!ri.events) throw new Error('import: ' + JSON.stringify(ri));

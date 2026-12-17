@@ -11,7 +11,7 @@ import json
 import re
 
 from . import oils, pm, sosread
-from .core import AppError, need, text
+from .core import AppError, audit, need, text
 from .db import all_rows, one, scalar
 
 MAP_KEY = 'sos_comp_map'
@@ -76,7 +76,7 @@ def compartments_for(conn, machine_id):
 
 # كلمات اسم المختبر ← كلمات قد تظهر في أسماء الحجرات (عربي/إنجليزي)
 _WORDS = {'ENGINE': ('engine', 'محرك', 'ماتور'), 'TRANSMISSION': ('transmission', 'ناقل', 'جير', 'trans'),
-          'HYDRAULIC': ('hydraulic', 'هيدروليك'), 'FINAL': ('final', 'نهائي'), 'DIFFERENTIAL': ('diff', 'دفرنس', 'تفاضلي'),
+          'HYDRAULIC': ('hydraulic', 'هيدروليك'), 'FINAL': ('final', 'نهائي', 'جناب', 'فاينل'), 'DIFFERENTIAL': ('diff', 'دفرنس', 'تفاضلي', 'بكس'),
           'TORQUE': ('torque', 'عزم'), 'COOLANT': ('coolant', 'تبريد', 'رادياتير'), 'SWING': ('swing', 'دوران'),
           'STEERING': ('steer', 'توجيه'), 'BRAKE': ('brake', 'فرامل'), 'FRONT': ('front', 'أمامي'), 'REAR': ('rear', 'خلفي'),
           'PUMP': ('pump', 'مضخة'), 'DRIVE': ('drive',)}
@@ -246,3 +246,60 @@ def commit(conn, user, data):
         f = dict(f, machine_id=form.get('machine_id'), compartment=form.get('compartment'))
         added.append(pm.save_sample(conn, user, f)['id'])
     return {'id': r['id'], 'updated': bool(upd), 'previous_added': len(added), 'previous_skipped': skipped}
+
+
+# ================================================================ تحويل العينات القديمة (المفاتيح الثابتة ← أسماء الحجرات)
+# المفتاح القديم ← الكلمات التي يجب أن يحويها اسم الحجرة (بأي من مرادفاتها في _WORDS)
+_LEGACY_WORDS = {'engine': ['ENGINE'], 'transmission': ['TRANSMISSION'], 'hydraulic': ['HYDRAULIC'], 'final_drive': ['FINAL'],
+                 'diff_front': ['DIFFERENTIAL', 'FRONT'], 'diff_rear': ['DIFFERENTIAL', 'REAR'], 'torque_conv': ['TORQUE'],
+                 'coolant': ['COOLANT'], 'other': []}
+
+
+def _legacy_candidates(key, options):
+    words = _LEGACY_WORDS.get(key) or []
+    if not words:
+        return []
+    return [o for o in options if all(any(x in o.lower() for x in _WORDS[w]) for w in words)]
+
+
+def legacy_plan(conn, user):
+    """خطة التحويل دون حفظ: auto (حجرة واحدة مطابقة)، review (أكثر من حجرة مثل أيسر/أيمن، أو لا مطابقة)،
+    no_model (موديل الآلية بلا حجرات معرّفة بعد: تبقى العينات كما هي)"""
+    need(user, 'maint_settings')
+    rows = all_rows(conn, 'SELECT o.id, o.machine_id, o.compartment, o.date, o.lab_no, m.code, m.model FROM oil_samples o '
+                          'JOIN machines m ON m.id=o.machine_id WHERE o.compartment IN (%s) ORDER BY m.code, o.date, o.id'
+                          % ','.join('?' * len(pm.COMPARTMENTS)), tuple(pm.COMPARTMENTS))
+    auto, review, no_model, cache = [], [], {}, {}
+    for r in rows:
+        opts = cache.setdefault(r['machine_id'], pm.machine_compartments(conn, r['machine_id']))
+        base = {'id': r['id'], 'code': r['code'], 'model': r['model'], 'date': r['date'], 'lab_no': r['lab_no'], 'from': r['compartment'],
+                'from_label': pm.COMPARTMENTS[r['compartment']]}
+        if not opts:
+            x = no_model.setdefault(r['machine_id'], {'code': r['code'], 'model': r['model'], 'count': 0})
+            x['count'] += 1
+            continue
+        cand = _legacy_candidates(r['compartment'], opts)
+        if len(cand) == 1:
+            auto.append(dict(base, to=cand[0]))
+        else:
+            review.append(dict(base, candidates=cand, options=opts))
+    return {'auto': auto, 'review': review, 'no_model': list(no_model.values()), 'total': len(rows)}
+
+
+def legacy_apply(conn, user, changes):
+    """يطبّق التحويل المختار: [{id, compartment}]. يقبل فقط عينة ما زالت بمفتاح قديم، وحجرة معرّفة لآليتها"""
+    need(user, 'maint_settings')
+    done = 0
+    for ch in changes or []:
+        sid, comp = int_or_zero(ch.get('id')), text(ch.get('compartment'), 60)
+        s = one(conn, 'SELECT id, machine_id, compartment, lab_no FROM oil_samples WHERE id=?', (sid,))
+        if not s or not comp:
+            continue
+        if s['compartment'] not in pm.COMPARTMENTS:
+            continue                                    # حُوّلت مسبقاً
+        if comp not in pm.machine_compartments(conn, s['machine_id']):
+            raise AppError('الحجرة «%s» غير معرّفة لآلية العينة %s' % (comp, s['lab_no'] or ('#%d' % sid)))
+        conn.execute('UPDATE oil_samples SET compartment=? WHERE id=?', (comp, sid))
+        audit(conn, user, 'update', 'sos', sid, 'تحويل الحجرة: %s ← %s' % (comp, pm.COMPARTMENTS[s['compartment']]))
+        done += 1
+    return {'converted': done}
