@@ -284,6 +284,75 @@ class T2Import(unittest.TestCase):
             n = db.scalar(c, 'SELECT COUNT(*) FROM oil_samples WHERE machine_id=?', (mid,))
             self.assertEqual(n, 4)
 
+    def test_machine_extra_compartments(self):
+        """حجرة إضافية لآلية واحدة: تظهر لها وحدها بجانب حجرات موديلها (الزيوت اليومية، S.O.S، غيار الصيانة)"""
+        with scratch() as c:
+            specs(c, 'Z777X', ['المحرك', 'Final Drive أيسر'])
+            fid = db.scalar(c, 'SELECT id FROM fluids WHERE track_liters=1 ORDER BY id LIMIT 1')
+            a = machine(c, serial_no='FDX00011', model='Z777X')
+            b = machine(c, model='Z777X')
+            with self.assertRaises(AppError):            # اسم موجود في حجرات الموديل
+                oils.save_machine_specs(c, DEV, a, [{'compartment': 'المحرك', 'fluid_id': fid}])
+            with self.assertRaises(AppError):            # مكرر
+                oils.save_machine_specs(c, DEV, a, [{'compartment': 'مبرّد فرامل', 'fluid_id': fid}, {'compartment': 'مبرّد فرامل', 'fluid_id': fid}])
+            self.assertEqual(oils.save_machine_specs(c, DEV, a, [{'compartment': 'مبرّد فرامل', 'fluid_id': fid, 'capacity_l': 40, 'interval_h': 500}])['count'], 1)
+            self.assertEqual([x['compartment'] for x in oils.machine_specs(c, a)], ['المحرك', 'Final Drive أيسر', 'مبرّد فرامل'])
+            self.assertEqual(len(oils.machine_specs(c, b)), 2)                    # الآلية الأخرى من نفس الموديل لا تراها
+            self.assertTrue(any(x['compartment'] == 'مبرّد فرامل' for x in oils.pm_fluids(c, a, 500)))
+            self.assertIn('مبرّد فرامل', pm.machine_compartments(c, a))
+            self.assertNotIn('مبرّد فرامل', pm.machine_compartments(c, b))
+            self.assertTrue(pm.save_sample(c, DEV, {'machine_id': a, 'compartment': 'مبرّد فرامل', 'date': '2026-11-17', 'status': 'normal'})['id'])
+            with self.assertRaises(AppError):
+                pm.save_sample(c, DEV, {'machine_id': b, 'compartment': 'مبرّد فرامل', 'date': '2026-11-17', 'status': 'normal'})
+            opts = sosimport.compartments_for(c, a)
+            self.assertEqual([o['source'] for o in opts], ['model', 'model', 'machine'])
+            p = sosimport.preview(c, DEV, raw(FD), compartment='مبرّد فرامل')
+            self.assertEqual(p['form']['compartment'], 'مبرّد فرامل')
+            oils.save_machine_specs(c, DEV, a, [])
+            self.assertEqual(len(oils.machine_specs(c, a)), 2)
+
+    def test_legacy_conversion_plan_and_apply(self):
+        """تحويل العينات القديمة: الواضح تلقائي، وأيسر/أيمن للمراجعة، والموديل بلا حجرات يبقى كما هو"""
+        with scratch() as c:
+            specs(c, 'Z777L', ['المحرك', 'ناقل الحركة / الجير', 'Final Drive أيسر', 'Final Drive أيمن'])
+            fid = db.scalar(c, 'SELECT id FROM fluids WHERE track_liters=1 ORDER BY id LIMIT 1')
+            a = machine(c, model='Z777L')
+            oils.save_machine_specs(c, DEV, a, [{'compartment': 'مبرّد فرامل', 'fluid_id': fid}])
+            n = machine(c, model='ZNONE')
+            ids = {}
+            for k in ('engine', 'transmission', 'final_drive', 'other', 'coolant'):
+                ids[k] = pm.save_sample(c, DEV, {'machine_id': a, 'compartment': k, 'date': '2026-01-0%d' % (len(ids) + 1), 'status': 'normal',
+                                                 'lab_no': 'LG-%s' % k})['id']
+            pm.save_sample(c, DEV, {'machine_id': n, 'compartment': 'engine', 'date': '2026-01-01', 'status': 'normal'})
+            p = sosimport.legacy_plan(c, DEV)
+            auto = {r['id']: r['to'] for r in p['auto']}
+            self.assertEqual(auto[ids['engine']], 'المحرك')
+            self.assertEqual(auto[ids['transmission']], 'ناقل الحركة / الجير')
+            rv = {r['id']: r for r in p['review']}
+            self.assertEqual(rv[ids['final_drive']]['candidates'], ['Final Drive أيسر', 'Final Drive أيمن'])   # الجانب لا يُخمَّن
+            self.assertIn('مبرّد فرامل', rv[ids['other']]['options'])
+            self.assertIn(ids['coolant'], rv)
+            self.assertTrue(any(x['count'] == 1 for x in p['no_model']))
+            with self.assertRaises(AppError):            # حجرة غير معرّفة لهذه الآلية
+                sosimport.legacy_apply(c, DEV, [{'id': ids['final_drive'], 'compartment': 'حجرة وهمية'}])
+            ch = [{'id': i, 'compartment': t} for i, t in auto.items() if i in ids.values()] + [{'id': ids['final_drive'], 'compartment': 'Final Drive أيمن'}]
+            self.assertEqual(sosimport.legacy_apply(c, DEV, ch)['converted'], 3)
+            self.assertEqual(sosimport.legacy_apply(c, DEV, ch)['converted'], 0)        # لا يحوّل مرتين
+            self.assertEqual(db.scalar(c, 'SELECT compartment FROM oil_samples WHERE id=?', (ids['final_drive'],)), 'Final Drive أيمن')
+            self.assertEqual(db.scalar(c, 'SELECT compartment FROM oil_samples WHERE id=?', (ids['other'],)), 'other')   # لم يُختر: يبقى
+            self.assertEqual(pm.get_sample(c, ids['engine'])['compartment_label'], 'المحرك')
+            left = sosimport.legacy_plan(c, DEV)
+            self.assertNotIn(ids['engine'], [r['id'] for r in left['auto']])
+
+    def test_legacy_needs_settings_permission(self):
+        u = dict(DEV)
+        u.update(role='custom', perms=json.dumps(core.TEMPLATES['mech_engineer']['perms']), _perms=None)
+        u.pop('_perms')
+        if 'maint_settings' not in core.TEMPLATES['mech_engineer']['perms']:
+            with scratch() as c:
+                with self.assertRaises(AppError):
+                    sosimport.legacy_plan(c, u)
+
     def test_rising_uses_new_elements(self):
         self.assertIn('ni', pm.EL_KEYS)
         self.assertIn('b', pm.EL_KEYS)

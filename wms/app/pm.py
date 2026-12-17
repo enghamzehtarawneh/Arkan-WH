@@ -328,6 +328,18 @@ def model_compartments(conn, model):
         return []
 
 
+def machine_compartments(conn, mid):
+    """حجرات الآلية: حجرات موديلها ثم حجراتها الإضافية (machine_compartments)"""
+    m = one(conn, 'SELECT model FROM machines WHERE id=?', (mid,))
+    names = model_compartments(conn, m['model']) if m else []
+    try:
+        names += [r['compartment'] for r in all_rows(conn, 'SELECT compartment FROM machine_compartments WHERE machine_id=? ORDER BY sort, id', (mid,))
+                  if r['compartment'] not in names]
+    except Exception:
+        pass
+    return names
+
+
 def compartment_label(comp):
     """العينات القديمة بمفاتيح ثابتة (engine…)، والجديدة باسم حجرة الموديل كما هو"""
     return COMPARTMENTS.get(comp, comp)
@@ -337,7 +349,7 @@ def _sample_payload(conn, data):
     mid = int_or_none(data.get('machine_id'))
     m = _machine(conn, mid)
     comp = text(data.get('compartment'), 60)
-    if comp not in COMPARTMENTS and comp not in model_compartments(conn, m['model']):
+    if comp not in COMPARTMENTS and comp not in machine_compartments(conn, m['id']):
         raise AppError('اختر الحجرة (المحرك، ناقل الحركة، الهيدروليك…)')
     st = text(data.get('status')) or 'normal'
     if st not in SOS_STATUS:

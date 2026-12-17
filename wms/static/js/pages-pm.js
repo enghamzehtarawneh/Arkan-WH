@@ -285,10 +285,28 @@ async function sosUpload() {
   }
   if (saved === 1 && files.length === 1) go('#/pm/sos/' + last.id); else if (saved) navigate();
 }
+/* تحويل العينات القديمة (المفاتيح الثابتة: المحرك، الدفرنس النهائي…) إلى أسماء حجرات الموديل/الآلية.
+   الواضح يُعرض للتأكيد، والمجهول (أيسر أم أيمن؟) يختاره المستخدم سطراً سطراً، ولا يُحفظ شيء قبل الضغط على «تحويل». */
+async function sosLegacy() {
+  const p = await GET('/api/pm/sos-legacy');
+  if (!p.total) { toast(T('لا توجد عينات بالحجرات القديمة')); return; }
+  const opt = (r, sel) => '<select data-lg="' + r.id + '"><option value="">' + T('— تبقى كما هي —') + '</option>' + r.options.map(o => '<option value="' + esc(o) + '"' + (o === sel ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>';
+  const row = (r, cell) => '<tr><td class="ltr">' + esc(r.code) + '</td><td>' + esc(r.date) + '</td><td class="ltr">' + esc(r.lab_no || '—') + '</td><td>' + esc(T(r.from_label)) + '</td><td>' + cell + '</td></tr>';
+  const head = '<table class="tbl"><thead><tr><th>' + T('الآلية') + '</th><th>' + T('التاريخ') + '</th><th>' + T('رقم العينة') + '</th><th>' + T('الحجرة القديمة') + '</th><th>' + T('الحجرة الجديدة') + '</th></tr></thead><tbody>';
+  const body = '<div class="alert info">' + T('العينات المسجّلة قبل ربط الحجرات بالموديل محفوظة بأسماء ثابتة. التحويل يضعها تحت حجرات الآلية نفسها، فتُقارن مع العينات الجديدة. لا يُحذف شيء.') + '</div>' +
+    (p.auto.length ? '<h4 style="margin:12px 0 6px">' + T('تحويل واضح ({0})', p.auto.length) + '</h4>' + head + p.auto.map(r => row(r, '<input type="hidden" data-la="' + r.id + '" value="' + esc(r.to) + '"><b>' + esc(r.to) + '</b>')).join('') + '</tbody></table>' : '') +
+    (p.review.length ? '<h4 style="margin:12px 0 6px">' + T('يحتاج اختيارك ({0}): الجانب أو الحجرة غير معروفة', p.review.length) + '</h4>' + head + p.review.map(r => row(r, opt(r, ''))).join('') + '</tbody></table>' : '') +
+    (p.no_model.length ? '<div class="alert warn" style="margin-top:12px">' + T('آليات بلا حجرات معرّفة لموديلها بعد، فتبقى عيناتها كما هي حتى تعرّفها في «إعداد الزيوت والحجرات»: {0}', p.no_model.map(x => x.code + ' (' + x.count + ')').join('، ')) + '</div>' : '') + '<div class="err" id="lg-e"></div>';
+  modal({ title: T('تحويل العينات القديمة'), size: 'lg', body, actions: [{ label: T('تحويل'), cls: 'primary', onClick: async (close, box) => {
+    const changes = $$('[data-la]', box).map(i => ({ id: Number(i.dataset.la), compartment: i.value })).concat($$('[data-lg]', box).filter(s => s.value).map(s => ({ id: Number(s.dataset.lg), compartment: s.value })));
+    if (!changes.length) { $('#lg-e', box).textContent = T('لا يوجد ما يُحوَّل'); return; }
+    try { const r = await POST('/api/pm/sos-legacy', { changes }); close(); toast(T('حُوّلت {0} عينة', r.converted)); PM_META = null; navigate(); } catch (e) { $('#lg-e', box).textContent = trErr(e.message); }
+  } }, { label: T('إلغاء') }] });
+}
 route('/pm/sos', async q => {
   const meta = await pmMeta(), E = can('wo_manage', 'machines_manage');
   let f = { machine: null, compartment: q.c || '', status: '' };
-  main().innerHTML = pageHead(T('عينات الزيت S.O.S'), T('أرشيف تقارير تحليل الزيت لكل آلية وحجرة، مع مقارنة القيم عبر الزمن وتنبيه عند الارتفاع المفاجئ'), E ? btn(T('رفع تقرير S.O.S (PDF)'), 'up', 'id="so-pdf"') + btn(T('عينة جديدة'), 'plus', 'id="so-new"', 'primary') : '') + pmTabs('/pm/sos') +
+  main().innerHTML = pageHead(T('عينات الزيت S.O.S'), T('أرشيف تقارير تحليل الزيت لكل آلية وحجرة، مع مقارنة القيم عبر الزمن وتنبيه عند الارتفاع المفاجئ'), (can('maint_settings') ? btn(T('تحويل العينات القديمة'), 'recycle', 'id="so-lg"') : '') + (E ? btn(T('رفع تقرير S.O.S (PDF)'), 'up', 'id="so-pdf"') + btn(T('عينة جديدة'), 'plus', 'id="so-new"', 'primary') : '')) + pmTabs('/pm/sos') +
     '<div class="filters card" style="padding:10px 14px"><div class="fld span2"><label>' + T('الآلية') + '</label><div id="sf-m"></div></div><div class="fld"><label>' + T('الحجرة') + '</label><select id="sf-c"><option value="">' + T('الكل') + '</option>' + Object.keys(meta.compartments).map(k => '<option value="' + k + '"' + (f.compartment === k ? ' selected' : '') + '>' + T(meta.compartments[k]) + '</option>').join('') + (meta.used_compartments || []).map(k => '<option value="' + esc(k) + '"' + (f.compartment === k ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select></div>' +
     '<div class="fld"><label>' + T('النتيجة') + '</label><select id="sf-s"><option value="">' + T('الكل') + '</option>' + Object.keys(meta.status).map(k => '<option value="' + k + '">' + T(meta.status[k]) + '</option>').join('') + '</select></div></div><div id="so-trend"></div><div class="card"><div class="bd flush" id="so-t"></div></div>';
   const SB = { pending: 'info', normal: 'ok', monitor: 'warn', action: 'bad' };
@@ -310,6 +328,7 @@ route('/pm/sos', async q => {
   const add = async pre => { const r = await sosForm(null, pre); if (r) { toast(T('حُفظت العينة — أرفق تقرير S.O.S')); go('#/pm/sos/' + r.id); } };
   if ($('#so-new')) $('#so-new').onclick = () => add({});
   if ($('#so-pdf')) $('#so-pdf').onclick = sosUpload;
+  if ($('#so-lg')) $('#so-lg').onclick = sosLegacy;
   await load();
   if (q.new && E) { let mcode = ''; try { mcode = (await GET('/api/pm/plans/' + q.m)).code; } catch (e) { } add({ m: q.m, mcode, service: q.service, hm: q.hm }); }
 }, ['machines_view', 'wo_view', 'wo_manage', 'machines_manage', 'issue_create']);

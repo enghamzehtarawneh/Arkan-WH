@@ -211,15 +211,29 @@ route('/oils/setup', async (q) => {
       '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + T('الحجرة') + '</th><th>' + T('السائل') + '</th><th>' + T('سعة الغيار (لتر)') + '</th><th>' + T('فترة الغيار (ساعة)') + '</th><th></th></tr></thead><tbody id="os-sr"></tbody></table></div>' +
       '<datalist id="os-cl">' + meta.compartments.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + btn(T('سطر جديد'), 'plus', 'id="os-sa"') + btn(T('حفظ حجرات الموديل'), 'check', 'id="os-ss"', 'primary') + btn(T('نسخ إلى موديلات أخرى'), 'plus', 'id="os-sc"') + '</div><div class="err" id="os-err"></div>' +
-      '<div class="tbl-hint">' + T('فترة الغيار تربط السائل بالصيانة الوقائية: كل مستوى صيانة يقبل القسمة على الفترة يشمل غيار هذه الحجرة باللتر، ويظهر في تنبيه توفر المواد.') + '</div>');
-    const addSpec = s => { const tr = document.createElement('tr'); tr.innerHTML = '<td><input type="text" class="sc" list="os-cl" value="' + esc(s.compartment || '') + '"></td><td><select class="sf"><option value="">—</option>' + meta.fluids.filter(f => f.track_liters).map(f => '<option value="' + f.id + '"' + (String(s.fluid_id) === String(f.id) ? ' selected' : '') + '>' + esc(TD(f.name)) + '</option>').join('') + '</select></td>' +
-      '<td><input type="number" step="any" min="0" class="sl qty-in" value="' + esc(s.capacity_l || '') + '"></td><td><input type="number" step="1" min="0" class="si qty-in" value="' + esc(s.interval_h || '') + '"></td><td><button type="button" class="btn ghost sm">×</button></td>'; $('button', tr).onclick = () => tr.remove(); $('#os-sr').appendChild(tr); };
-    const loadM = async () => { $('#os-sr').innerHTML = ''; const m = $('#os-mo').value.trim(); const rs = m ? await GET('/api/oils/specs' + qs({ model: m })) : []; rs.forEach(addSpec); if (!rs.length) [{ compartment: 'المحرك' }, { compartment: 'الهيدروليك' }, { compartment: 'ناقل الحركة / الجير' }, { compartment: 'البكس والجناب' }].forEach(addSpec); };
+      '<div class="tbl-hint">' + T('فترة الغيار تربط السائل بالصيانة الوقائية: كل مستوى صيانة يقبل القسمة على الفترة يشمل غيار هذه الحجرة باللتر، ويظهر في تنبيه توفر المواد.') + '</div>') + '<div id="os-mx"></div>';
+    const addSpec = (s, tb) => { const tr = document.createElement('tr'); tr.innerHTML = '<td><input type="text" class="sc" list="os-cl" value="' + esc(s.compartment || '') + '"></td><td><select class="sf"><option value="">—</option>' + meta.fluids.filter(f => f.track_liters).map(f => '<option value="' + f.id + '"' + (String(s.fluid_id) === String(f.id) ? ' selected' : '') + '>' + esc(TD(f.name)) + '</option>').join('') + '</select></td>' +
+      '<td><input type="number" step="any" min="0" class="sl qty-in" value="' + esc(s.capacity_l || '') + '"></td><td><input type="number" step="1" min="0" class="si qty-in" value="' + esc(s.interval_h || '') + '"></td><td><button type="button" class="btn ghost sm">×</button></td>'; $('button', tr).onclick = () => tr.remove(); (tb || $('#os-sr')).appendChild(tr); };
+    const loadM = async () => { $('#os-sr').innerHTML = ''; const m = $('#os-mo').value.trim(); const rs = m ? await GET('/api/oils/specs' + qs({ model: m })) : []; rs.forEach(r => addSpec(r)); if (!rs.length) [{ compartment: 'المحرك' }, { compartment: 'الهيدروليك' }, { compartment: 'ناقل الحركة / الجير' }, { compartment: 'البكس والجناب' }].forEach(r => addSpec(r)); };
     $('#os-mo').onchange = loadM; $('#os-sa').onclick = () => addSpec({});
-    const collect = () => $$('#os-sr tr').map(tr => ({ compartment: $('.sc', tr).value.trim(), fluid_id: $('.sf', tr).value, capacity_l: $('.sl', tr).value, interval_h: $('.si', tr).value })).filter(r => r.compartment && r.fluid_id);
+    const collect = tb => $$('tr', tb || $('#os-sr')).map(tr => ({ compartment: $('.sc', tr).value.trim(), fluid_id: $('.sf', tr).value, capacity_l: $('.sl', tr).value, interval_h: $('.si', tr).value })).filter(r => r.compartment && r.fluid_id);
     $('#os-ss').onclick = async () => { try { const r = await PUT('/api/oils/specs', { model: $('#os-mo').value.trim(), rows: collect() }); toast(T('حُفظت {0} حجرة للموديل {1}', r.count, r.model)); OILMETA = null; } catch (e) { $('#os-err').textContent = trErr(e.message); } };
     $('#os-sc').onclick = async () => { const src = $('#os-mo').value.trim(); const r = await formModal({ title: T('نسخ حجرات {0} إلى', src), fields: [{ key: 'targets', label: T('الموديلات (افصل بفاصلة)'), ltr: true, required: true }],
       onSubmit: d => POST('/api/oils/specs/copy', { model: src, targets: d.targets.split(/[,،]/).map(x => x.trim()).filter(Boolean) }) }); if (r) toast(T('تم النسخ')); };
+    // الحجرات الإضافية لآلية بعينها: حجرة لا تملكها بقية آليات الموديل (مثل مبرّد إضافي ركّب على آلية واحدة)
+    $('#os-mx').innerHTML = card(T('حجرات إضافية لآلية بعينها'), '<div class="form-grid g3f"><div class="fld span2"><label>' + T('الآلية') + '</label><div id="os-xm"></div></div></div>' +
+      '<div id="os-xb" hidden><div class="tbl-hint" id="os-xh"></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + T('الحجرة') + '</th><th>' + T('السائل') + '</th><th>' + T('سعة الغيار (لتر)') + '</th><th>' + T('فترة الغيار (ساعة)') + '</th><th></th></tr></thead><tbody id="os-xr"></tbody></table></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + btn(T('سطر جديد'), 'plus', 'id="os-xa"') + btn(T('حفظ حجرات الآلية'), 'check', 'id="os-xs"', 'primary') + '</div><div class="err" id="os-xe"></div></div>' +
+      '<div class="tbl-hint">' + T('تظهر هذه الحجرات لهذه الآلية وحدها، بجانب حجرات موديلها: في نموذج الزيوت اليومي، وعينات S.O.S، وغيار الصيانة الوقائية.') + '</div>');
+    let xm = null;
+    const loadX = async m => { xm = m; $('#os-xb').hidden = !m; $('#os-xr').innerHTML = ''; if (!m) return;
+      const [all, ex] = await Promise.all([GET('/api/oils/specs' + qs({ machine_id: m.id })), GET('/api/oils/machine-specs/' + m.id)]);
+      const base = all.filter(s => !s.extra).map(s => s.compartment);
+      $('#os-xh').textContent = base.length ? T('حجرات الموديل {0}: {1}', m.model || '', base.join('، ')) : T('لا توجد حجرات معرّفة لموديل هذه الآلية بعد.');
+      ex.forEach(s => addSpec(s, $('#os-xr'))); };
+    pickerField($('#os-xm'), 'machines', { ph: T('رقم الآلية…'), show: m => '<b class="ltr">' + esc(m.code || ('#' + m.id)) + '</b> ' + esc(m.model || ''), onChange: loadX });
+    $('#os-xa').onclick = () => addSpec({}, $('#os-xr'));
+    $('#os-xs').onclick = async () => { $('#os-xe').textContent = ''; try { const r = await PUT('/api/oils/machine-specs/' + xm.id, { rows: collect($('#os-xr')) }); toast(T('حُفظت {0} حجرة إضافية للآلية {1}', r.count, xm.code)); OILMETA = null; } catch (e) { $('#os-xe').textContent = trErr(e.message); } };
     await loadM();
   }
 }, ['maint_settings']);
