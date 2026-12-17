@@ -212,11 +212,84 @@ async function sosForm(s, pre) {
       try { const r = s.id ? await PUT('/api/pm/samples/' + s.id, b) : await POST('/api/pm/samples', b); close(); res(r); } catch (e) { $('#so-e', box).textContent = trErr(e.message); }
     } }] }));
 }
+/* ------------------------------------------------ قراءة تقرير S.O.S من PDF (قالب مختبر الجرّار الأردني)
+   المعاينة أولاً: نموذج معبّأ، والحقول غير المقروءة مميزة. لا حفظ دون مراجعة المستخدم، والملف يُرفق تلقائياً بعد الحفظ. */
+function pickFiles(accept) {
+  return new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.multiple = true; if (accept) i.accept = accept; i.onchange = () => ok(Array.from(i.files || [])); i.click(); });
+}
+const SOS_MISS = { compartment: 'اسم الحجرة', serial: 'الرقم التسلسلي', lab_no: 'رقم العينة', date: 'تاريخ العينة', lab_date: 'تاريخ المختبر', hour_meter: 'عداد الآلية', oil_hours: 'ساعات الزيت', status: 'حالة المختبر', recommendation: 'التوصية', values: 'قيم التحليل', machine: 'الآلية', compartment_map: 'ربط الحجرة' };
+function sosMatchText(p) {
+  const m = p.match;
+  if (!m) return '<div class="alert warn">' + T('لم تُطابق أي آلية بالرقم التسلسلي {0}. اختر الآلية من القائمة.', '<b class="ltr">' + esc(p.report.serial || '—') + '</b>') + '</div>';
+  const by = m.by === 'chassis' ? T('رقم الشاصي') : m.by === 'engine' ? T('رقم المحرك') + (m.engines > 1 ? ' (' + T('المحرك {0} من {1}', m.engine_no, m.engines) + ')' : '') : T('رقم المكوّن المركّب «{0}»', esc(m.detail));
+  return '<div class="alert info">' + T('تمت مطابقة الآلية {0} بـ {1}', '<b class="ltr">' + esc(m.code) + '</b>', by) + '</div>';
+}
+async function sosPreview(p, data, filename) {
+  const meta = await pmMeta(); let cur = p;
+  return new Promise(res => modal({ title: T('معاينة تقرير S.O.S') + ' — ' + (p.report.sample_no || filename), size: 'lg', noFocus: true,
+    body: '<div class="sos-src small muted ltr">' + esc([p.report.compartment_text, p.report.model_raw, 'S/N ' + (p.report.serial || '—'), p.report.status_text].filter(Boolean).join(' · ')) + '</div><div id="sp-top"></div>' +
+      '<div class="form-grid g4f"><div class="fld span2" data-f="machine"><label>' + T('الآلية') + ' <span class="req">*</span></label><div id="sp-m"></div></div>' +
+      '<div class="fld span2" data-f="compartment_map"><label>' + T('الحجرة') + ' <span class="req">*</span></label><select id="sp-c"></select><label class="check small" id="sp-rmw"><input type="checkbox" id="sp-rm"> <span id="sp-rml"></span></label></div>' +
+      '<div class="fld" data-f="date"><label>' + T('تاريخ العينة') + '</label><input type="date" id="sp-d"></div><div class="fld" data-f="lab_no"><label>' + T('رقم العينة في المختبر') + '</label><input type="text" id="sp-l" class="ltr-in"></div>' +
+      '<div class="fld" data-f="hour_meter"><label>' + T('عداد الآلية') + '</label><input type="number" step="any" id="sp-h"></div><div class="fld" data-f="oil_hours"><label>' + T('ساعات الزيت') + '</label><input type="number" step="any" id="sp-oh"><div class="hint" id="sp-ohh"></div></div>' +
+      '<div class="fld" data-f="status"><label>' + T('نتيجة المختبر') + '</label><select id="sp-s">' + Object.keys(meta.status).filter(k => k !== 'pending').map(k => '<option value="' + k + '">' + T(meta.status[k]) + '</option>').join('') + '</select></div>' +
+      '<div class="fld" data-f="lab_date"><label>' + T('تاريخ وصول النتيجة') + '</label><input type="date" id="sp-rd"></div><div class="fld"><label>&nbsp;</label><label class="check"><input type="checkbox" id="sp-oc"> ' + T('تم تغيير الزيت') + '</label></div></div>' +
+      '<div data-f="values"><h4 style="margin:14px 0 6px">' + T('قيم التحليل') + '</h4><div class="sos-grid">' + meta.elements.map(e => '<div class="fld"><label class="ltr">' + esc(e.label) + '</label><input type="number" step="any" min="0" data-el="' + e.key + '"></div>').join('') + '</div></div>' +
+      '<div class="fld" data-f="recommendation" style="margin-top:10px"><label>' + T('توصية المختبر / ملاحظات') + '</label><textarea id="sp-n" rows="4" dir="auto"></textarea></div><div id="sp-prev"></div><div class="err" id="sp-e"></div>',
+    onOpen: (ov, close) => {
+      const fill = q => {
+        cur = q; const f = q.form, miss = q.missing || [];
+        $('#sp-top', ov).innerHTML = sosMatchText(q) + (q.duplicate ? '<div class="alert warn">' + T('رقم العينة {0} مسجّل مسبقاً (عينة بتاريخ {1}). الحفظ يحدّث العينة الموجودة ولا يضيف عينة جديدة.', '<b class="ltr">' + esc(f.lab_no) + '</b>', esc(q.duplicate.date)) + '</div>' : '') +
+          (miss.length ? '<div class="alert warn">' + T('لم يُقرأ من التقرير: {0}. راجع الحقول المميزة قبل الحفظ.', miss.map(k => T(SOS_MISS[k] || k)).join('، ')) + '</div>' : '') +
+          (q.report.warnings || []).map(w => '<div class="alert warn">' + esc(T(w)) + '</div>').join('');
+        $$('[data-f]', ov).forEach(el => el.classList.toggle('sos-miss', miss.includes(el.dataset.f)));
+        $('#sp-c', ov).innerHTML = '<option value="">' + T('— اختر الحجرة —') + '</option>' + q.compartments.map(o => '<option value="' + esc(o.key) + '"' + (o.key === f.compartment ? ' selected' : '') + '>' + esc(o.source === 'legacy' ? T(o.label) : o.label) + '</option>').join('');
+        const lt = q.report.compartment_text, mdl = q.machine ? q.machine.model : '';
+        $('#sp-rmw', ov).hidden = !lt || !q.machine; $('#sp-rml', ov).textContent = T('تذكّر أن «{0}» في تقارير الموديل {1} هي هذه الحجرة', lt, mdl || '—');
+        $('#sp-rm', ov).checked = q.compartment_by !== 'map';
+        $('#sp-d', ov).value = f.date || ''; $('#sp-l', ov).value = f.lab_no || ''; $('#sp-h', ov).value = f.hour_meter != null ? f.hour_meter : ''; $('#sp-oh', ov).value = f.oil_hours != null ? f.oil_hours : '';
+        $('#sp-ohh', ov).textContent = q.oil_hours_source === 'log' ? T('محسوبة من آخر تغيير زيت لنفس الحجرة في سجل الزيوت: {0} عند العداد {1}', f.oil_hours_from.date, numf(f.oil_hours_from.hour_meter)) : '';
+        if (f.status) $('#sp-s', ov).value = f.status; $('#sp-rd', ov).value = f.result_date || ''; $('#sp-oc', ov).checked = !!f.oil_changed; $('#sp-n', ov).value = f.notes || '';
+        $$('[data-el]', ov).forEach(i => { const v = f.values[i.dataset.el]; i.value = v != null ? v : ''; });
+        const pv = q.previous || [], nw = pv.filter(x => !x.exists).length;
+        $('#sp-prev', ov).innerHTML = pv.length ? '<h4 style="margin:14px 0 6px">' + T('العينات السابقة في التقرير') + '</h4><label class="check"><input type="checkbox" id="sp-ap"' + (nw ? '' : ' disabled') + '> ' + T('إضافة العينات السابقة غير المسجّلة ({0} من {1})', nw, pv.length) + '</label>' +
+          '<table class="tbl"><thead><tr><th>' + T('التاريخ') + '</th><th>' + T('رقم العينة') + '</th><th>' + T('العداد') + '</th><th>' + T('ساعات الزيت') + '</th><th></th></tr></thead><tbody>' +
+          pv.map(x => '<tr><td>' + esc(x.form.date) + '</td><td class="ltr">' + esc(x.form.lab_no) + '</td><td>' + (x.form.hour_meter != null ? numf(x.form.hour_meter) : '—') + '</td><td>' + (x.form.oil_hours != null ? numf(x.form.oil_hours) : '—') + '</td><td>' + (x.exists ? badge(T('مسجّلة — تُتخطى'), 'info') : x.status_known ? '' : '<span class="muted small">' + T('حالتها غير مذكورة في التقرير: تُحفظ «طبيعي»') + '</span>') + '</td></tr>').join('') + '</tbody></table>' : '';
+      };
+      const refresh = async (mid, comp) => { try { fill(await POST('/api/pm/sos-read', { filename, data, machine_id: mid || '', compartment: comp || '' })); } catch (e) { $('#sp-e', ov).textContent = trErr(e.message); } };
+      ov._mp = pickerField($('#sp-m', ov), 'machines', { ph: T('رقم الآلية…'), value: p.machine ? { id: p.machine.id, code: p.machine.code } : null, show: m => '<b class="ltr">' + esc(m.code || ('#' + m.id)) + '</b>', onChange: m => { if (m) refresh(m.id); } });
+      $('#sp-c', ov).onchange = () => { const m = ov._mp.get(); if (m) refresh(m.id, $('#sp-c', ov).value); };
+      fill(p);
+    },
+    actions: [{ label: T('حفظ العينة وإرفاق التقرير'), cls: 'primary', onClick: async (close, box) => {
+      const m = box._mp.get(), comp = $('#sp-c', box).value; $('#sp-e', box).textContent = '';
+      if (!m) { $('#sp-e', box).textContent = T('اختر الآلية'); return; }
+      if (!comp) { $('#sp-e', box).textContent = T('اختر الحجرة'); return; }
+      const values = {}; $$('[data-el]', box).forEach(i => { if (i.value !== '') values[i.dataset.el] = i.value; });
+      const form = { machine_id: m.id, compartment: comp, date: $('#sp-d', box).value, lab_no: $('#sp-l', box).value.trim(), hour_meter: $('#sp-h', box).value, oil_hours: $('#sp-oh', box).value,
+        status: $('#sp-s', box).value, result_date: $('#sp-rd', box).value, oil_changed: $('#sp-oc', box).checked ? 1 : 0, notes: $('#sp-n', box).value.trim(), values };
+      const ap = $('#sp-ap', box), previous = ap && ap.checked ? cur.previous.filter(x => !x.exists).map(x => x.form) : [];
+      const body = { filename, data, form, previous, update_id: cur.duplicate ? cur.duplicate.id : '', remember_map: $('#sp-rm', box).checked && !$('#sp-rmw', box).hidden ? { lab_text: cur.report.compartment_text } : null };
+      try { const r = await POST('/api/pm/sos-import', body); close(); res(r); } catch (e) { $('#sp-e', box).textContent = trErr(e.message); }
+    } }, { label: T('تخطي هذا الملف'), onClick: close => { close(); res(null); } }] }));
+}
+async function sosUpload() {
+  const files = await pickFiles('application/pdf,.pdf'); if (!files.length) return;
+  let last = null, saved = 0;
+  for (const f of files) {
+    let data, p;
+    try { data = await fileToB64(f); p = await POST('/api/pm/sos-read', { filename: f.name, data }); }
+    catch (e) { toast(f.name + ': ' + trErr(e.message), 'bad'); continue; }
+    const r = await sosPreview(p, data, f.name);
+    if (r) { saved++; last = r; toast(T('حُفظت العينة وأُرفق التقرير') + (r.previous_added ? ' — ' + T('أُضيفت {0} عينات سابقة', r.previous_added) : '') + (r.previous_skipped && r.previous_skipped.length ? ' — ' + T('تُخطيت {0} مسجّلة', r.previous_skipped.length) : '')); }
+  }
+  if (saved === 1 && files.length === 1) go('#/pm/sos/' + last.id); else if (saved) navigate();
+}
 route('/pm/sos', async q => {
   const meta = await pmMeta(), E = can('wo_manage', 'machines_manage');
   let f = { machine: null, compartment: q.c || '', status: '' };
-  main().innerHTML = pageHead(T('عينات الزيت S.O.S'), T('أرشيف تقارير تحليل الزيت لكل آلية وحجرة، مع مقارنة القيم عبر الزمن وتنبيه عند الارتفاع المفاجئ'), E ? btn(T('عينة جديدة'), 'plus', 'id="so-new"', 'primary') : '') + pmTabs('/pm/sos') +
-    '<div class="filters card" style="padding:10px 14px"><div class="fld span2"><label>' + T('الآلية') + '</label><div id="sf-m"></div></div><div class="fld"><label>' + T('الحجرة') + '</label><select id="sf-c"><option value="">' + T('الكل') + '</option>' + Object.keys(meta.compartments).map(k => '<option value="' + k + '"' + (f.compartment === k ? ' selected' : '') + '>' + T(meta.compartments[k]) + '</option>').join('') + '</select></div>' +
+  main().innerHTML = pageHead(T('عينات الزيت S.O.S'), T('أرشيف تقارير تحليل الزيت لكل آلية وحجرة، مع مقارنة القيم عبر الزمن وتنبيه عند الارتفاع المفاجئ'), E ? btn(T('رفع تقرير S.O.S (PDF)'), 'up', 'id="so-pdf"') + btn(T('عينة جديدة'), 'plus', 'id="so-new"', 'primary') : '') + pmTabs('/pm/sos') +
+    '<div class="filters card" style="padding:10px 14px"><div class="fld span2"><label>' + T('الآلية') + '</label><div id="sf-m"></div></div><div class="fld"><label>' + T('الحجرة') + '</label><select id="sf-c"><option value="">' + T('الكل') + '</option>' + Object.keys(meta.compartments).map(k => '<option value="' + k + '"' + (f.compartment === k ? ' selected' : '') + '>' + T(meta.compartments[k]) + '</option>').join('') + (meta.used_compartments || []).map(k => '<option value="' + esc(k) + '"' + (f.compartment === k ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select></div>' +
     '<div class="fld"><label>' + T('النتيجة') + '</label><select id="sf-s"><option value="">' + T('الكل') + '</option>' + Object.keys(meta.status).map(k => '<option value="' + k + '">' + T(meta.status[k]) + '</option>').join('') + '</select></div></div><div id="so-trend"></div><div class="card"><div class="bd flush" id="so-t"></div></div>';
   const SB = { pending: 'info', normal: 'ok', monitor: 'warn', action: 'bad' };
   const cols = [{ key: 'date', label: T('التاريخ') }, { key: 'code', label: T('الآلية'), cls: 'pn' }, { label: T('الحجرة'), get: r => T(r.compartment_label) }, { key: 'lab_no', label: T('رقم العينة'), cls: 'pn' }, { key: 'hour_meter', label: T('العداد'), type: 'num' }, { key: 'oil_hours', label: T('ساعات الزيت'), type: 'num' },
@@ -228,7 +301,7 @@ route('/pm/sos', async q => {
     const tr = $('#so-trend');
     if (f.machine && f.compartment && rows.length) {
       const asc = rows.slice().reverse(); const keys = meta.elements.filter(e => asc.filter(r => r.values[e.key] != null).length >= 1);
-      tr.innerHTML = card(T('مقارنة العينات: {0} — {1}', f.machine.code, T(meta.compartments[f.compartment])), '<div class="trend-grid">' + keys.map(e => trendChart(asc.filter(r => r.values[e.key] != null).map(r => ({ x: r.date, y: Number(r.values[e.key]), s: r.status })), e.label)).join('') + '</div>');
+      tr.innerHTML = card(T('مقارنة العينات: {0} — {1}', f.machine.code, T(meta.compartments[f.compartment] || f.compartment)), '<div class="trend-grid">' + keys.map(e => trendChart(asc.filter(r => r.values[e.key] != null).map(r => ({ x: r.date, y: Number(r.values[e.key]), s: r.status })), e.label)).join('') + '</div>');
     } else tr.innerHTML = rows.length ? '<div class="tbl-hint">' + T('اختر الآلية والحجرة لعرض رسوم المقارنة بين العينات.') + '</div>' : '';
   };
   const mp = pickerField($('#sf-m'), 'machines', { ph: T('كل الآليات'), onChange: m => { f.machine = m; load(); } });
@@ -236,6 +309,7 @@ route('/pm/sos', async q => {
   $('#sf-c').onchange = () => { f.compartment = $('#sf-c').value; load(); }; $('#sf-s').onchange = () => { f.status = $('#sf-s').value; load(); };
   const add = async pre => { const r = await sosForm(null, pre); if (r) { toast(T('حُفظت العينة — أرفق تقرير S.O.S')); go('#/pm/sos/' + r.id); } };
   if ($('#so-new')) $('#so-new').onclick = () => add({});
+  if ($('#so-pdf')) $('#so-pdf').onclick = sosUpload;
   await load();
   if (q.new && E) { let mcode = ''; try { mcode = (await GET('/api/pm/plans/' + q.m)).code; } catch (e) { } add({ m: q.m, mcode, service: q.service, hm: q.hm }); }
 }, ['machines_view', 'wo_view', 'wo_manage', 'machines_manage', 'issue_create']);

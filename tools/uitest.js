@@ -314,6 +314,23 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
     if ((await api('GET', '/api/pm/samples/' + pend[0].id)).status === 'pending') throw new Error('result not saved'); await shot('78g-pm-sos-result', 1);
     await nav('/dashboard'); await sleep(700); if (!(await page.locator('#d-pm').count())) throw new Error('PM reminders missing on dashboard');
   });
+  await step('S.O.S PDF report: preview, unread fields highlighted, save + attach + previous samples', async () => {
+    const mc = await api('POST', '/api/machines', { code: 'SOS-UI-01', type: 'شاحنة قلاب', model: '777D', serial_no: 'FDX00011', site: 'خام 14' }); if (!mc.id) throw new Error('machine: ' + JSON.stringify(mc));
+    await nav('/pm/sos'); await sleep(500);
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#so-pdf').click()]);
+    await fc.setFiles(path.join(__dirname, '..', 'tests', 'fixtures', 'sos', 'sos_fd_left_777.pdf')); await sleep(1500);
+    const pv = top(); const t = await pv.textContent();
+    if (!t.includes('SOS-UI-01')) throw new Error('machine not matched by serial');
+    if (!(await pv.locator('.sos-miss').count())) throw new Error('unread field (oil hours) not highlighted');
+    if (await pv.locator('#sp-oh').inputValue() !== '') throw new Error('empty Meter On Fluid must stay empty');
+    if (await pv.locator('[data-el="fe"]').inputValue() !== '96') throw new Error('Fe not read');
+    if (!(await pv.locator('#sp-c').inputValue())) await pv.locator('#sp-c').selectOption({ index: 1 });
+    await sleep(700); await shot('78h-pm-sos-pdf-preview', 1); await pv.locator('#sp-ap').check();
+    await pv.locator('.mf .btn.primary').click(); await sleep(1500); await settled();
+    const rows = await api('GET', '/api/pm/samples?machine_id=' + mc.id); if (rows.length !== 3) throw new Error('expected current + 2 previous, got ' + rows.length);
+    const cur = rows.find(r => r.status === 'monitor'); if (!cur || cur.files !== 1) throw new Error('report not attached');
+    await shot('78i-pm-sos-pdf-saved', 1);
+  });
   await step('major components: matrix, part history, add repair, reports', async () => {
     const xb = require('fs').readFileSync(path.join(__dirname, '..', 'tests', 'fixtures', 'mc_test.xlsx')).toString('base64');
     const ri = await api('POST', '/api/comp/import', { filename: 'mc.xlsx', data: xb }); if (!ri.events) throw new Error('import: ' + JSON.stringify(ri));
