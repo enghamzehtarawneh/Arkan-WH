@@ -186,6 +186,17 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
     const n = await page.locator('#oe-list tbody tr').count(); if (n < 1) throw new Error('oil entry not saved: ' + (await page.locator('#oe-err').textContent()));
     await shot('o8-oil-saved', 1); await nav('/oils'); await page.waitForSelector('#oil-sum'); await shot('o9-oils-after', 1);
   });
+  await step('flow oils: extra compartment for one machine', async () => {
+    await nav('/oils/setup'); await sleep(300); await pick('#os-xm', '777D-03'); await sleep(600);
+    if (await page.locator('#os-xb').isHidden()) throw new Error('machine extras card did not open');
+    await page.locator('#os-xa').click(); const tr = page.locator('#os-xr tr').last();
+    await tr.locator('.sc').fill('مبرّد فرامل إضافي'); await tr.locator('.sf').selectOption({ index: 1 }); await tr.locator('.sl').fill('40'); await tr.locator('.si').fill('500');
+    await page.locator('#os-xs').click(); await sleep(500); await shot('o4b-oil-machine-extra', 1);
+    const m3 = (await api('GET', '/api/machines?q=777D-03&limit=1'))[0];
+    const sp = await api('GET', '/api/oils/specs?machine_id=' + m3.id); if (!sp.some(x => x.compartment === 'مبرّد فرامل إضافي' && x.extra)) throw new Error('extra compartment not saved: ' + (await page.locator('#os-xe').textContent()));
+    const m1 = (await api('GET', '/api/machines?q=777D-01&limit=1'))[0];
+    if ((await api('GET', '/api/oils/specs?machine_id=' + m1.id)).some(x => x.extra)) throw new Error('extra compartment leaked to another machine');
+  });
   await step('flow oils: response lost after saving, retry is stored once', async () => {
     await nav('/oils/entry'); const n0 = await page.locator('#oe-list tbody tr').count(); const r0 = page.locator('#oe-rows tr').first();
     await pick('#oe-rows tr:first-child .oe-m', '777D-01'); await sleep(300);

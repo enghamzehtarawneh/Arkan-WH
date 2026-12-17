@@ -1831,7 +1831,7 @@ def r_logo_reset(ctx):
     return {'ok': True}
 
 
-BUSINESS_TABLES = ['fleet_ops', 'request_refs', 'waste_pickups', 'lube_entries', 'lube_days', 'model_compartments', 'tire_depths', 'tire_specs', 'get_events', 'get_sets', 'comp_events', 'machine_components', 'comp_templates', 'oil_samples', 'pm_services', 'pm_plan_items', 'pm_plans', 'meter_readings', 'work_completions', 'login_fails', 'devices', 'unit_events', 'units', 'stock_ledger', 'voucher_lines', 'invoice_charges', 'payments', 'pr_lines', 'stocktake_lines', 'status_history', 'attachments',
+BUSINESS_TABLES = ['fleet_ops', 'request_refs', 'waste_pickups', 'lube_entries', 'lube_days', 'model_compartments', 'machine_compartments', 'tire_depths', 'tire_specs', 'get_events', 'get_sets', 'comp_events', 'machine_components', 'comp_templates', 'oil_samples', 'pm_services', 'pm_plan_items', 'pm_plans', 'meter_readings', 'work_completions', 'login_fails', 'devices', 'unit_events', 'units', 'stock_ledger', 'voucher_lines', 'invoice_charges', 'payments', 'pr_lines', 'stocktake_lines', 'status_history', 'attachments',
                    'vouchers', 'invoices', 'purchase_requests', 'work_orders', 'stocktakes', 'items', 'machines', 'employees',
                    'suppliers', 'categories', 'counters', 'audit_log']
 
@@ -2145,6 +2145,18 @@ def r_oil_specs(ctx):
 def r_oil_specs_save(ctx):
     with db.tx() as conn:
         return oils.save_specs(conn, ctx.user, ctx.body.get('model'), ctx.body.get('rows'))
+
+
+@route('GET', '/api/oils/machine-specs/:id', OIL_READ)
+def r_oil_machine_specs(ctx):
+    with db.read() as conn:
+        return oils.machine_extra_specs(conn, ctx.pid())
+
+
+@route('PUT', '/api/oils/machine-specs/:id', 'maint_settings')
+def r_oil_machine_specs_save(ctx):
+    with db.tx() as conn:
+        return oils.save_machine_specs(conn, ctx.user, ctx.pid(), ctx.body.get('rows'))
 
 
 @route('POST', '/api/oils/specs/copy', 'maint_settings')

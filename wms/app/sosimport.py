@@ -65,11 +65,12 @@ def save_map(conn, model, lab_text, compartment):
     conn.execute('INSERT OR REPLACE INTO settings(key, value) VALUES (?,?)', (MAP_KEY, json.dumps(m, ensure_ascii=False)))
 
 
-def compartments_for(conn, model):
-    """قائمة الحجرات للاختيار: حجرات الموديل أولاً، وإن لم تُعرَّف للموديل فالقائمة الثابتة القديمة"""
-    names = pm.model_compartments(conn, model)
+def compartments_for(conn, machine_id):
+    """قائمة الحجرات للاختيار: حجرات الموديل ثم الحجرات الإضافية للآلية، وإن لم يُعرَّف شيء فالقائمة الثابتة القديمة"""
+    model = pm.model_compartments(conn, scalar(conn, 'SELECT model FROM machines WHERE id=?', (machine_id,)) or '')
+    names = pm.machine_compartments(conn, machine_id)
     if names:
-        return [{'key': n, 'label': n, 'source': 'model'} for n in names]
+        return [{'key': n, 'label': n, 'source': 'model' if n in model else 'machine'} for n in names]
     return [{'key': k, 'label': v, 'source': 'legacy'} for k, v in pm.COMPARTMENTS.items()]
 
 
@@ -172,7 +173,7 @@ def preview(conn, user, raw, machine_id=None, compartment=None):
     m = one(conn, 'SELECT id, code, model, hour_meter FROM machines WHERE id=?', (mid,)) if mid else None
     if mid and not m:
         raise AppError('الآلية غير موجودة', 404)
-    opts = compartments_for(conn, m['model']) if m else []
+    opts = compartments_for(conn, m['id']) if m else []
     keys = [o['key'] for o in opts]
     mapped = comp_map(conn).get(map_key(m['model'], rep['compartment_text'])) if m else None
     comp, comp_by = None, ''

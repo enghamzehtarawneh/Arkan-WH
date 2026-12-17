@@ -284,6 +284,33 @@ class T2Import(unittest.TestCase):
             n = db.scalar(c, 'SELECT COUNT(*) FROM oil_samples WHERE machine_id=?', (mid,))
             self.assertEqual(n, 4)
 
+    def test_machine_extra_compartments(self):
+        """حجرة إضافية لآلية واحدة: تظهر لها وحدها بجانب حجرات موديلها (الزيوت اليومية، S.O.S، غيار الصيانة)"""
+        with scratch() as c:
+            specs(c, 'Z777X', ['المحرك', 'Final Drive أيسر'])
+            fid = db.scalar(c, 'SELECT id FROM fluids WHERE track_liters=1 ORDER BY id LIMIT 1')
+            a = machine(c, serial_no='FDX00011', model='Z777X')
+            b = machine(c, model='Z777X')
+            with self.assertRaises(AppError):            # اسم موجود في حجرات الموديل
+                oils.save_machine_specs(c, DEV, a, [{'compartment': 'المحرك', 'fluid_id': fid}])
+            with self.assertRaises(AppError):            # مكرر
+                oils.save_machine_specs(c, DEV, a, [{'compartment': 'مبرّد فرامل', 'fluid_id': fid}, {'compartment': 'مبرّد فرامل', 'fluid_id': fid}])
+            self.assertEqual(oils.save_machine_specs(c, DEV, a, [{'compartment': 'مبرّد فرامل', 'fluid_id': fid, 'capacity_l': 40, 'interval_h': 500}])['count'], 1)
+            self.assertEqual([x['compartment'] for x in oils.machine_specs(c, a)], ['المحرك', 'Final Drive أيسر', 'مبرّد فرامل'])
+            self.assertEqual(len(oils.machine_specs(c, b)), 2)                    # الآلية الأخرى من نفس الموديل لا تراها
+            self.assertTrue(any(x['compartment'] == 'مبرّد فرامل' for x in oils.pm_fluids(c, a, 500)))
+            self.assertIn('مبرّد فرامل', pm.machine_compartments(c, a))
+            self.assertNotIn('مبرّد فرامل', pm.machine_compartments(c, b))
+            self.assertTrue(pm.save_sample(c, DEV, {'machine_id': a, 'compartment': 'مبرّد فرامل', 'date': '2026-11-17', 'status': 'normal'})['id'])
+            with self.assertRaises(AppError):
+                pm.save_sample(c, DEV, {'machine_id': b, 'compartment': 'مبرّد فرامل', 'date': '2026-11-17', 'status': 'normal'})
+            opts = sosimport.compartments_for(c, a)
+            self.assertEqual([o['source'] for o in opts], ['model', 'model', 'machine'])
+            p = sosimport.preview(c, DEV, raw(FD), compartment='مبرّد فرامل')
+            self.assertEqual(p['form']['compartment'], 'مبرّد فرامل')
+            oils.save_machine_specs(c, DEV, a, [])
+            self.assertEqual(len(oils.machine_specs(c, a)), 2)
+
     def test_rising_uses_new_elements(self):
         self.assertIn('ni', pm.EL_KEYS)
         self.assertIn('b', pm.EL_KEYS)

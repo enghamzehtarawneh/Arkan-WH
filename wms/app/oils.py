@@ -35,6 +35,10 @@ CREATE TABLE IF NOT EXISTS lube_points (
 CREATE TABLE IF NOT EXISTS model_compartments (
   id INTEGER PRIMARY KEY AUTOINCREMENT, model TEXT NOT NULL, compartment TEXT NOT NULL, fluid_id INTEGER NOT NULL REFERENCES fluids(id),
   capacity_l REAL NOT NULL DEFAULT 0, interval_h INTEGER, sort INTEGER NOT NULL DEFAULT 0, UNIQUE(model, compartment));
+CREATE TABLE IF NOT EXISTS machine_compartments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, machine_id INTEGER NOT NULL REFERENCES machines(id), compartment TEXT NOT NULL,
+  fluid_id INTEGER NOT NULL REFERENCES fluids(id), capacity_l REAL NOT NULL DEFAULT 0, interval_h INTEGER, sort INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(machine_id, compartment));
 CREATE TABLE IF NOT EXISTS lube_entries (
   id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, point_id INTEGER REFERENCES lube_points(id),
   machine_id INTEGER NOT NULL REFERENCES machines(id), hour_meter REAL, compartment TEXT NOT NULL DEFAULT '',
@@ -200,9 +204,54 @@ def copy_specs(conn, user, src, targets):
     return {'copied': len(targets or [])}
 
 
+def machine_extra_specs(conn, mid):
+    """الحجرات الإضافية لآلية بعينها (غير موجودة في بقية آليات الموديل)"""
+    return all_rows(conn, 'SELECT c.*, f.name AS fluid, f.category, f.waste_tank, 1 AS extra FROM machine_compartments c '
+                          'JOIN fluids f ON f.id=c.fluid_id WHERE c.machine_id=? ORDER BY c.sort, c.id', (mid,))
+
+
 def machine_specs(conn, mid):
+    """حجرات الآلية = حجرات موديلها + حجراتها الإضافية"""
     m = one(conn, 'SELECT model FROM machines WHERE id=?', (mid,))
-    return list_specs(conn, m['model']) if m and m['model'] else []
+    base = list_specs(conn, m['model']) if m and m['model'] else []
+    names = {b['compartment'] for b in base}
+    return base + [x for x in machine_extra_specs(conn, mid) if x['compartment'] not in names]
+
+
+def machine_spec(conn, mid, comp):
+    """مواصفة حجرة واحدة للآلية (من الموديل أو الإضافية)"""
+    return next((s for s in machine_specs(conn, mid) if s['compartment'] == comp), None) if comp else None
+
+
+def save_machine_specs(conn, user, mid, rows):
+    """يستبدل الحجرات الإضافية لآلية: [{compartment, fluid_id, capacity_l, interval_h}]"""
+    need(user, *SETUP)
+    m = one(conn, 'SELECT id, code, model FROM machines WHERE id=?', (int_or_none(mid),))
+    if not m:
+        raise AppError('الآلية غير موجودة', 404)
+    model_names = {s['compartment'] for s in list_specs(conn, m['model'])} if m['model'] else set()
+    conn.execute('DELETE FROM machine_compartments WHERE machine_id=?', (m['id'],))
+    seen = set()
+    for i, r in enumerate(rows or []):
+        comp = text(r.get('compartment'), 60)
+        fid = int_or_none(r.get('fluid_id'))
+        if not comp and not fid:
+            continue
+        if not comp or not fid:
+            raise AppError('السطر %d: الحجرة ونوع السائل مطلوبان' % (i + 1))
+        if comp in seen:
+            raise AppError('الحجرة «%s» مكررة' % comp)
+        if comp in model_names:
+            raise AppError('الحجرة «%s» موجودة في حجرات الموديل %s' % (comp, m['model']))
+        seen.add(comp)
+        if not one(conn, 'SELECT id FROM fluids WHERE id=?', (fid,)):
+            raise AppError('نوع السائل غير موجود')
+        iv = r.get('interval_h')
+        iv = int(num(iv, 'فترة الغيار', min_value=1)) if iv not in (None, '', 0, '0') else None
+        conn.execute('INSERT INTO machine_compartments(machine_id, compartment, fluid_id, capacity_l, interval_h, sort) VALUES (?,?,?,?,?,?)',
+                     (m['id'], comp, fid, num(r.get('capacity_l') or 0, 'السعة (لتر)', min_value=0), iv, i))
+    audit(conn, user, 'update', 'oil_specs', m['id'], 'حجرات إضافية للآلية %s (%d)' % (m['code'], len(seen)))
+    return {'machine_id': m['id'], 'count': len(seen)}
 
 
 # ================================================================ صرف البراميل من المستودع للنقطة
@@ -276,7 +325,7 @@ def save_entries(conn, user, data, internal=False):
             if kind == 'topup' and liters >= lim and not reason:
                 raise AppError('تزويد %s لتر أو أكثر يحتاج سبباً (تسريب، بربيش، عطل…)' % ('%g' % lim))
             comp = text(r.get('compartment'), 60)
-            spec = one(conn, 'SELECT * FROM model_compartments WHERE model=? AND compartment=?', ((m['model'] or '').upper(), comp)) if comp else None
+            spec = machine_spec(conn, m['id'], comp)
             if spec and spec['fluid_id'] != f['id'] and str(r.get('confirm_type')) not in ('1', 'true', 'True'):
                 fn = scalar(conn, 'SELECT name FROM fluids WHERE id=?', (spec['fluid_id'],))
                 raise AppError('حجرة «%s» في %s تأخذ «%s» وليس «%s» — صحّح النوع أو أكّد' % (comp, m['code'], fn, f['name']))
@@ -676,7 +725,7 @@ def meta(conn):
     return {'categories': CATEGORIES, 'tanks': TANKS, 'kinds': KINDS, 'point_kinds': POINT_KINDS, 'reasons': TOPUP_REASONS,
             'fluids': list_fluids(conn), 'points': list_points(conn), 'models': models(conn),
             'compartments': sorted(set(['المحرك', 'الهيدروليك', 'ناقل الحركة / الجير', 'البكس والجناب', 'الدفرنس الأمامي', 'الدفرنس الخلفي',
-                                        'الرادياتير', 'Swing Drive', 'محوّل العزم'] + [r['compartment'] for r in all_rows(conn, 'SELECT DISTINCT compartment FROM model_compartments')])),
+                                        'الرادياتير', 'Swing Drive', 'محوّل العزم'] + [r['compartment'] for r in all_rows(conn, 'SELECT DISTINCT compartment FROM model_compartments UNION SELECT DISTINCT compartment FROM machine_compartments')])),
             'reason_liters': _setting(conn, 'oil_reason_liters'), 'waste_loss_pct': _setting(conn, 'oil_waste_loss_pct'),
             'abnormal_factor': _setting(conn, 'oil_abnormal_factor'), 'waste_tanks': WASTE_TANKS, 'density': _setting(conn, 'oil_waste_density')}
 
