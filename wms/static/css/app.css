@@ -637,6 +637,10 @@ input:focus, select:focus, textarea:focus { outline: 3px solid rgba(255,194,26,.
 .pm-copy { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 14px; max-height: 50vh; overflow: auto; }
 .sos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
 .sos-grid label { font-size: 12px; }
+/* معاينة تقرير S.O.S: الحقل الذي لم يُقرأ من التقرير مميز ليراجعه المستخدم */
+.fld.sos-miss input:not([type=checkbox]), .fld.sos-miss > select, .fld.sos-miss > textarea, .fld.sos-miss .picked, .sos-miss .sos-grid .fld > input { border-color: var(--warn); background: var(--warn-soft); box-shadow: 0 0 0 1px var(--warn); }
+.sos-miss > label:first-child::after { content: ' ⚠'; color: var(--warn); }
+.sos-src { margin: -4px 0 8px; }
 .sos-vals { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .sos-vals > div { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: flex; justify-content: space-between; gap: 8px; }
 .sos-vals > div.up { border-color: #d64545; background: #fff1f1; }

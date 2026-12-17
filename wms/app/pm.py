@@ -18,7 +18,12 @@ ELEMENTS = [('fe', 'Fe حديد', 10), ('cu', 'Cu نحاس', 10), ('cr', 'Cr ك�
             ('sn', 'Sn قصدير', 3), ('si', 'Si سيليكون (غبار)', 5), ('na', 'Na صوديوم', 10), ('k', 'K بوتاسيوم', 10),
             ('mo', 'Mo موليبدنوم', 20), ('pq', 'PQ', 10), ('soot', 'Soot سخام %', 0.5), ('oxi', 'Oxi أكسدة', 5),
             ('nit', 'Nit نترجة', 5), ('sul', 'Sul كبرتة', 5), ('visc', 'Visc لزوجة cSt', 2), ('water', 'Water ماء %', 0.05),
-            ('fuel', 'Fuel وقود %', 0.5), ('glycol', 'Glycol', 0.01)]
+            ('fuel', 'Fuel وقود %', 0.5), ('glycol', 'Glycol', 0.01),
+            # بقية عناصر تقرير S.O.S (22 عنصراً) — القيم في عمود vals (JSON) فلا تغيير في الجدول.
+            # الإضافات (Ca، P، Zn، Mg، Ba، B) حدودها واسعة: تتغير مع نوع الزيت لا مع التآكل
+            ('ni', 'Ni نيكل', 3), ('ag', 'Ag فضة', 2), ('ti', 'Ti تيتانيوم', 3), ('v', 'V فاناديوم', 3), ('mn', 'Mn منغنيز', 3),
+            ('cd', 'Cd كادميوم', 2), ('ca', 'Ca كالسيوم', 500), ('p', 'P فوسفور', 300), ('zn', 'Zn زنك', 300),
+            ('mg', 'Mg مغنيسيوم', 300), ('ba', 'Ba باريوم', 20), ('b', 'B بورون', 30)]
 EL_KEYS = [e[0] for e in ELEMENTS]
 
 
@@ -314,11 +319,25 @@ def list_services(conn, q):
 
 
 # ================================================================ عينات الزيت S.O.S
+def model_compartments(conn, model):
+    """حجرات الموديل من «إعداد الزيوت والحجرات» (جدول model_compartments)"""
+    try:
+        return [r['compartment'] for r in all_rows(conn, 'SELECT compartment FROM model_compartments WHERE model=? ORDER BY sort, id',
+                                                      ((model or '').upper(),))]
+    except Exception:           # الجدول يُنشأ مع قسم الزيوت
+        return []
+
+
+def compartment_label(comp):
+    """العينات القديمة بمفاتيح ثابتة (engine…)، والجديدة باسم حجرة الموديل كما هو"""
+    return COMPARTMENTS.get(comp, comp)
+
+
 def _sample_payload(conn, data):
     mid = int_or_none(data.get('machine_id'))
-    _machine(conn, mid)
-    comp = text(data.get('compartment'))
-    if comp not in COMPARTMENTS:
+    m = _machine(conn, mid)
+    comp = text(data.get('compartment'), 60)
+    if comp not in COMPARTMENTS and comp not in model_compartments(conn, m['model']):
         raise AppError('اختر الحجرة (المحرك، ناقل الحركة، الهيدروليك…)')
     st = text(data.get('status')) or 'normal'
     if st not in SOS_STATUS:
@@ -346,9 +365,17 @@ def _sample_payload(conn, data):
             'oil_changed': 1 if str(data.get('oil_changed')) in ('1', 'true', 'True') else 0}
 
 
+def sample_by_lab_no(conn, lab_no):
+    lab_no = text(lab_no, 60)
+    return one(conn, "SELECT id, machine_id, compartment, date FROM oil_samples WHERE lab_no<>'' AND UPPER(lab_no)=UPPER(?)", (lab_no,)) if lab_no else None
+
+
 def save_sample(conn, user, data, sample_id=None):
     need(user, 'wo_manage', 'machines_manage')
     p = _sample_payload(conn, data)
+    dup = sample_by_lab_no(conn, p['lab_no'])
+    if dup and dup['id'] != sample_id:         # منع التكرار برقم العينة في المختبر
+        raise AppError('رقم العينة %s مسجّل مسبقاً (عينة #%d بتاريخ %s)' % (p['lab_no'], dup['id'], dup['date']), 409, 'dup_sample')
     if sample_id:
         if not one(conn, 'SELECT id FROM oil_samples WHERE id=?', (sample_id,)):
             raise AppError('العينة غير موجودة', 404)
@@ -361,7 +388,7 @@ def save_sample(conn, user, data, sample_id=None):
                        'created_by, created_at, result_date) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                        (p['machine_id'], p['service_id'], p['date'], p['hour_meter'], p['oil_hours'], p['compartment'], p['lab_no'], p['status'],
                         p['vals'], p['notes'], p['oil_changed'], user['id'], now_ts(), p['result_date']))
-    audit(conn, user, 'create', 'sos', cur.lastrowid, '%s — %s' % (p['lab_no'], COMPARTMENTS[p['compartment']]))
+    audit(conn, user, 'create', 'sos', cur.lastrowid, '%s — %s' % (p['lab_no'], compartment_label(p['compartment'])))
     return {'id': cur.lastrowid}
 
 
@@ -388,9 +415,9 @@ def list_samples(conn, q):
     if int_or_none(q.get('machine_id')):
         where.append('o.machine_id=?')
         params.append(int_or_none(q.get('machine_id')))
-    if text(q.get('compartment')) in COMPARTMENTS:
+    if text(q.get('compartment'), 60):
         where.append('o.compartment=?')
-        params.append(text(q.get('compartment')))
+        params.append(text(q.get('compartment'), 60))
     if text(q.get('status')) in SOS_STATUS:
         where.append('o.status=?')
         params.append(text(q.get('status')))
@@ -410,7 +437,7 @@ def list_samples(conn, q):
                 if a is not None and b is not None and b - a >= thr and (a <= 0 or b >= a * 1.5):
                     rising.append({'key': k, 'label': label, 'from': a, 'to': b})
         r['rising'] = rising
-        r['compartment_label'] = COMPARTMENTS[r['compartment']]
+        r['compartment_label'] = compartment_label(r['compartment'])
         r['waiting_days'] = (datetime.date.fromisoformat(today()) - datetime.date.fromisoformat(r['date'])).days if r['status'] == 'pending' else None
         r['late'] = bool(r['waiting_days'] is not None and r['waiting_days'] >= late_days)
         r['late_days'] = late_days
@@ -433,9 +460,13 @@ def pending_samples(conn):
     return [r for r in list_samples(conn, {'status': 'pending'})]
 
 
-def meta():
-    return {'intervals': list(INTERVALS), 'compartments': COMPARTMENTS, 'status': SOS_STATUS, 'late_days': SOS_LATE_DAYS,
-            'elements': [{'key': k, 'label': l, 'thr': t} for k, l, t in ELEMENTS]}
+def meta(conn=None):
+    r = {'intervals': list(INTERVALS), 'compartments': COMPARTMENTS, 'status': SOS_STATUS, 'late_days': SOS_LATE_DAYS,
+         'elements': [{'key': k, 'label': l, 'thr': t} for k, l, t in ELEMENTS]}
+    # حجرات الموديل المستخدمة في العينات (من تقارير S.O.S) — لفلتر الحجرة ومقارنة العينات
+    r['used_compartments'] = [x['compartment'] for x in all_rows(conn, 'SELECT DISTINCT compartment FROM oil_samples ORDER BY 1')
+                              if x['compartment'] not in COMPARTMENTS] if conn is not None else []
+    return r
 
 
 # ================================================================ بيانات تجريبية
