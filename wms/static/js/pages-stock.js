@@ -29,7 +29,7 @@ route('/dashboard', async () => {
     (C ? card(T('كلف الآليات — آخر 30 يوماً'), barList((d.top_machines || []).map(m => ({ label: m.code, sub: TD(m.type) + ' ' + (m.model || ''), value: m.total, href: '#/machines/' + m.id })), { fmt: v => money(v) }), CC ? '<a class="btn sm" href="#/costs">' + T('مركز الكلف') + '</a>' : '') : '') + '</div>';
   const mshort = m => { const [y, mm] = m.split('-'); return mm + '/' + y.slice(2); };
   if (C && d.monthly) {
-    h += '<div class="grid g2">' + card(T('صافي تكلفة المواد المصروفة شهرياً'), columnChart(d.monthly.map(m => ({ label: m.month, short: mshort(m.month), value: m.total })), { fmt: v => money(v) }), CC ? '<a class="btn sm" href="#/costs?by=month">' + T('التفاصيل') + '</a>' : '') +
+    h += '<div class="grid g2">' + card(T('صافي تكلفة المواد المصروفة شهرياً'), columnChart(d.monthly.map(m => ({ label: m.month, short: mshort(m.month), value: m.total })), { fmt: v => money(v), label: T('صافي تكلفة المواد المصروفة شهرياً') }), CC ? '<a class="btn sm" href="#/costs?by=month">' + T('التفاصيل') + '</a>' : '') +
       ((d.by_site || []).length ? card(T('تكلفة المواد حسب الخام — هذا الشهر'), barList(d.by_site.map(x => ({ label: TD(x.site), value: x.total })), { fmt: v => money(v) }), CC ? '<a class="btn sm" href="#/costs?by=site">' + T('التفاصيل') + '</a>' : '') : '') + '</div>';
   }
   h += card(T('آخر الحركات'), '<div id="d-rec"></div>', can('vouchers_view') ? '<a class="btn sm" href="#/vouchers">' + T('كل السندات') + '</a>' : '', true);

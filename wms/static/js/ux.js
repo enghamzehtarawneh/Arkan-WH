@@ -52,9 +52,10 @@ function uxShell() {
 function uxCompactWarn() {
   const w = $('#sys-warn'); if (!w || w.children.length < 2 || $('details', w)) return;
   const items = [...w.children].map(d => d.innerHTML);
-  w.innerHTML = '<details><summary>' + icon('shield', 16) + '<span></span>' + (isAdmin() ? '<a class="go" href="#/settings"></a>' : '') + '</summary>' + items.map(x => '<div>' + x + '</div>').join('') + '</details>';
+  w.innerHTML = '<details><summary>' + icon('shield', 16) + '<span></span></summary>' + items.map(x => '<div>' + x + '</div>').join('') + '</details>' + (isAdmin() ? '<a class="go" href="#/settings"></a>' : '');
+  w.classList.toggle('has-go', isAdmin());  // الرابط خارج <summary>: لا عناصر تفاعلية متداخلة
   $('summary span', w).textContent = T('{0} تنبيهات تحتاج انتباهك', items.length);
-  const g = $('summary .go', w); if (g) g.textContent = T('فتح الإعدادات');
+  const g = $('.go', w); if (g) g.textContent = T('فتح الإعدادات');
 }
 function uxSearchBtn() {
   const g = $('#top .gsearch'); if (!g || $('.rd-sbtn')) return;
@@ -89,7 +90,7 @@ function uxClock() {
     c.addEventListener('click', e => { if (e.target.closest('.rd-cal')) return; uxCalToggle(); });
     c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); uxCalToggle(); } });
   }
-  c.title = T('التقويم التشغيلي'); c.setAttribute('aria-label', c.title);
+  c.title = T('التقويم التشغيلي'); c.removeAttribute('aria-label');  // الاسم = النص الظاهر (الوقت والتاريخ)، والعنوان وصف
   const draw = () => {
     const d = new Date(), h = d.getHours();
     $('.t', c).innerHTML = pad(h) + ':' + pad(d.getMinutes()) + '<small>' + pad(d.getSeconds()) + '</small>';
@@ -201,7 +202,7 @@ function uxTaskText(r) {
 async function uxTasksLoad() {
   try { UX.tasks = await GET('/api/ux/tasks'); } catch (e) { return; }
   const c = $('#rd-tb .tasks .cnt'); if (c) c.textContent = UX.tasks.count || '';
-  const b = $('#rd-tb [data-p=bell] .cnt'); if (b) b.textContent = (UX.tasks.alerts || []).length || '';
+  const b = $('#rd-tb [data-p=bell] .cnt'); if (b) { const k = (UX.tasks.alerts || []).length; b.textContent = k || ''; b.parentElement.setAttribute('aria-label', T('الإشعارات') + (k ? ': ' + k : '')); }
   const w = $('#ux-tasks'); if (w) uxTasksCard(w);
 }
 function uxTasksHTML(d) {

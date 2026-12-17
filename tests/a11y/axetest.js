@@ -1,7 +1,8 @@
 // فحص سهولة الوصول (axe-core) للشاشات الرئيسية — تقييم فقط، لا يغيّر شيئاً في النظام.
 // Accessibility scan with a vendored, pinned axe-core (no network at test time).
-// Usage: NODE_PATH=/opt/node22/lib/node_modules node tests/a11y/axetest.js [--json out.json] [--strict]
-//   --strict : exit 1 if any violation (default: report only, exit 0)
+// Usage: NODE_PATH=/opt/node22/lib/node_modules node tests/a11y/axetest.js [--json out.json] [--report]
+//   default: strict, exit 1 if any violation (part of the delivery gate)
+//   --report : print the findings but exit 0
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -19,12 +20,15 @@ const SCREENS = [
   ['الإدخال / Receipt (IN)', '/vouchers/new/IN'],
   ['الإصلاحات / Repairs', '/repairs'],
   ['الزيوت والسوائل / Oils', '/oils'],
+  // ما يُضاف بعد فتح الشاشة: نافذة، وصف في جدول
+  ['نافذة إضافة صنف / Add-item modal', '/items', async p => { await p.locator('#i-add').click(); await p.locator('#modals .overlay').last().waitFor(); }],
+  ['سطر في سند الصرف / Issue line row', '/vouchers/new/OUT', async p => { const sc = p.locator('#v-scan input'); await sc.fill('1R-0750'); await sc.press('Enter'); await p.locator('#v-lines tr[data-i]').first().waitFor({ timeout: 6000 }); }],
 ];
 const LANGS = ['ar', 'en'];
 const WIDTHS = [[375, 812], [1440, 900]];
 const args = process.argv.slice(2);
 const JSON_OUT = args.includes('--json') ? args[args.indexOf('--json') + 1] : null;
-const STRICT = args.includes('--strict');
+const STRICT = !args.includes('--report');
 
 const crypto = require('crypto');
 const axeSrc = fs.readFileSync(AXE_PATH, 'utf8');
@@ -59,11 +63,12 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
       await ctx.route('**/*', r => { const u = r.request().url(); if (u.startsWith(BASE) || u.startsWith('data:') || u.startsWith('blob:')) return r.continue(); blocked.add(u); return r.abort(); });
       const page = await ctx.newPage();
       await page.goto(BASE + '/');
-      for (const [name, hash] of SCREENS) {
-        await page.evaluate(x => { location.hash = x; }, hash);
+      for (const [name, hash, act] of SCREENS) {
+        await page.evaluate(x => { const m = document.querySelector('#modals'); if (m) m.innerHTML = ''; if (location.hash === '#' + x) location.hash = '#/'; location.hash = x; }, hash);
         await page.waitForFunction(() => { const m = document.querySelector('#main'); return m && m.children.length && !m.querySelector('.loading'); }, null, { timeout: 15000 });
         await page.waitForLoadState('networkidle').catch(() => { });
         await sleep(300);
+        if (act) { await act(page); await sleep(300); }
         // inject via evaluate (CDP), not a <script> tag, so the page CSP is not involved and nothing is fetched
         if (!(await page.evaluate(() => !!window.axe))) await page.evaluate(axeSrc);
         const r = await page.evaluate(async tags => {
@@ -74,7 +79,7 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
           return { violations: res.violations.map(pack), incomplete: res.incomplete.map(pack), dir: document.documentElement.dir, lang: document.documentElement.lang };
         }, TAGS);
         results.push({ screen: name, hash, lang, width: w, ...r });
-        console.log(`${lang} ${w}px ${hash.padEnd(20)} violations=${r.violations.length} (${r.violations.map(v => v.id + ':' + v.count).join(', ')})`);
+        console.log(`${lang} ${w}px ${(hash + (act ? ' +' : '')).padEnd(20)} violations=${r.violations.length} (${r.violations.map(v => v.id + ':' + v.count).join(', ')})`);
       }
       await ctx.close();
     }
