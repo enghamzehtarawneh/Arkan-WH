@@ -66,7 +66,26 @@ def _val(row, mapping, key):
     return '' if v is None else v
 
 
-def import_items(conn, user, filename, data, update_existing=True):
+def import_items(conn, user, filename, data, update_existing=True, dry_run=False):
+    """dry_run=True (المعاينة): يحسب النتيجة والتحذيرات داخل SAVEPOINT ثم يتراجع عنها كلها، ولا يُنشئ سند الرصيد الافتتاحي."""
+    if dry_run:
+        conn.execute('SAVEPOINT imp_preview')
+        try:
+            return _import_items(conn, user, filename, data, update_existing, True)
+        finally:
+            conn.execute('ROLLBACK TO imp_preview')
+            conn.execute('RELEASE imp_preview')
+    return _import_items(conn, user, filename, data, update_existing, False)
+
+
+def _warn_row(n, p, qty=None):
+    r = {'row': n, 'part_no': p['part_no'], 'name': p['name']}
+    if qty is not None:
+        r['qty'] = qty
+    return r
+
+
+def _import_items(conn, user, filename, data, update_existing, dry_run):
     try:
         rows = xlsx.read_table(filename, data)
     except AppError:
@@ -76,6 +95,8 @@ def import_items(conn, user, filename, data, update_existing=True):
     hi, mapping = _map_header(rows, ITEM_COLS, ['part_no', 'name'])
     created = updated = skipped = 0
     errors, opening = [], []
+    # تحذيرات المعاينة بالترتيب: كمية بتكلفة صفر، ثم بلا موقع، ثم بلا حد طلب
+    warn = {'unpriced': [], 'no_loc': [], 'no_min': []}
     for n, row in enumerate(rows[hi + 1:], hi + 2):
         part_no = text(_val(row, mapping, 'part_no'), 60)
         if not part_no:
@@ -100,8 +121,10 @@ def import_items(conn, user, filename, data, update_existing=True):
                         p['part_no'] = existing['part_no']
                         conn.execute('UPDATE items SET %s WHERE id=?' % ','.join('%s=?' % k for k in p), list(p.values()) + [existing['id']])
                         updated += 1
+                        final = p
                     else:
                         skipped += 1
+                        final = None
                 else:
                     p = item_payload(conn, rec)
                     cols = list(p.keys())
@@ -109,9 +132,17 @@ def import_items(conn, user, filename, data, update_existing=True):
                                        [p[c] for c in cols] + [now_ts()])
                     created += 1
                     qty = num(rec.get('qty') or 0, 'الكمية', min_value=0)
+                    final = p
                     if qty > EPS:
                         cost = num(rec.get('unit_cost') or 0, 'التكلفة', min_value=0)
                         opening.append({'item_id': cur.lastrowid, 'qty': qty, 'unit_cost': cost})
+                        if cost <= EPS:
+                            warn['unpriced'].append(_warn_row(n, p, qty))
+                if final:
+                    if not text(final.get('location')):
+                        warn['no_loc'].append(_warn_row(n, final))
+                    if float(final.get('min_qty') or 0) <= 0:
+                        warn['no_min'].append(_warn_row(n, final))
                 conn.execute('RELEASE imp')
             except Exception:
                 conn.execute('ROLLBACK TO imp')
@@ -122,6 +153,10 @@ def import_items(conn, user, filename, data, update_existing=True):
         except Exception as e:
             errors.append('الصف %d: %s' % (n, e))
     value = 0
+    if dry_run:
+        return {'preview': True, 'created': created, 'updated': updated, 'skipped': skipped, 'errors': errors[:200],
+                'opening_lines': len(opening), 'opening_value': round(sum(o['qty'] * o['unit_cost'] for o in opening), 6),
+                'warnings': {k: v[:500] for k, v in warn.items()}, 'warning_counts': {k: len(v) for k, v in warn.items()}}
     if opening:
         v = create_voucher(conn, user, {'type': 'OPEN', 'notes': 'أرصدة افتتاحية من ملف %s' % text(filename, 80),
                                         'lines': opening})

@@ -17,7 +17,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, quote, urlparse
 
-from . import agent, backup, health, ux, comp, fleet, fleetxlsx, getools, notify, replica, selfupdate, tires, tyreflow, config, core, db, demo, extra, importer, oils, pm, integrity, reports, scanner, sosimport, training, units, xlsx
+from . import agent, backup, health, ux, comp, fleet, fleetxlsx, getools, notify, replica, selfupdate, tires, tyreflow, config, core, db, demo, extra, importer, oils, pm, integrity, readiness, reports, scanner, sosimport, training, units, xlsx
 from .core import AppError, int_or_none, text
 
 ROUTES = []
@@ -1242,6 +1242,28 @@ def r_import(ctx):
         if ctx.params['kind'] == 'items':
             return importer.import_items(conn, ctx.user, fname, raw, str(ctx.body.get('update', '1')) != '0')
     raise AppError('نوع الاستيراد غير معروف', 404)
+
+
+@route('POST', '/api/import/items/preview', 'items_manage')
+def r_import_items_preview(ctx):
+    """معاينة استيراد الأصناف: نفس منطق الاستيراد داخل معاملة يُتراجع عنها كاملة (لا حفظ ولا رصيد افتتاحي)"""
+    raw = _decode_upload(ctx.body, 25 * 1024 * 1024)
+    fname = text(ctx.body.get('filename'), 200)
+    with db.tx() as conn:
+        return importer.import_items(conn, ctx.user, fname, raw, str(ctx.body.get('update', '1')) != '0', dry_run=True)
+
+
+# ================================================================ جاهزية البيانات (قراءة فقط)
+@route('GET', '/api/readiness', ('items_manage', 'machines_manage'))
+def r_readiness(ctx):
+    with db.read() as conn:
+        return readiness.report(conn, str(ctx.query.get('ignored', '0')) == '1')
+
+
+@route('POST', '/api/readiness/ignore', ('items_manage', 'machines_manage'))
+def r_readiness_ignore(ctx):
+    with db.tx() as conn:
+        return readiness.set_ignored(conn, ctx.user, ctx.body)
 
 
 # ================================================================ المرفقات

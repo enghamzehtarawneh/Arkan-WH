@@ -56,7 +56,7 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
     ['35-r-stock', '/reports/stock'], ['36-r-low', '/reports/low-stock'], ['37-r-slow', '/reports/slow-moving'], ['38-r-cons', '/reports/consumption'], ['39-r-issues', '/reports/issues'], ['40-r-receipts', '/reports/receipts'], ['41-r-daily', '/reports/daily'],
     ['42-r-prs', '/reports/purchase-requests'], ['43-r-inv', '/reports/invoices'], ['44-r-mcost', '/reports/machines-cost'], ['45-r-audit', '/reports/audit'], ['46-assistant', '/assistant'], ['47-master', '/master'], ['48-master-sup', '/master?tab=suppliers'], ['49-master-cat', '/master?tab=categories'],
     ['50-users', '/users'], ['51-settings', '/settings', 1], ['52-about', '/about'], ['53-unit', '/units/' + ids.unit], ['54-tire', '/units/' + ids.tire], ['55-tires-life', '/tires?tab=life'], ['56-tires-all', '/tires?tab=all'], ['57-r-site', '/reports/site-cost', 1], ['58-r-machines-ore', '/reports/machines-cost?site=' + encodeURIComponent('خام 46')],
-    ['o1-oils', '/oils', 1], ['o2-oil-entry', '/oils/entry', 1], ['o3-oil-fc', '/oils/forecast'], ['o4-oil-setup', '/oils/setup', 1], ['o5-oil-fluids', '/oils/setup?tab=fluids'], ['o6-oil-points', '/oils/setup?tab=points'], ['o7-oil-opts', '/oils/setup?tab=opts'], ['o10-oil-waste', '/oils/waste', 1], ['p59-search', '/search?q=1R', 1], ['p60-inventory', '/inventory'], ['p61-costs', '/costs', 1], ['p62-costs-pivot', '/costs?by=machine&by2=month', 1], ['p63-master-rep', '/master?tab=suppliers&kind=repair'], ['p64-section-hl', '/section/filters?q=1R-0750&hl=' + ids.item], ['p65-costs-pur', '/costs?mode=purchases'], ['f1-fleet', '/fleet', 1], ['f2-fleet-site', '/fleet?site=' + encodeURIComponent('خام 14'), 1], ['f3-fleet-day', '/fleet?tab=day&site=' + encodeURIComponent('خام 14'), 1], ['f4-fleet-wo', '/fleet?tab=wo'], ['f5-fleet-comp', '/fleet?tab=comp'], ['f6-fleet-parts', '/fleet?tab=parts'], ['f7-fleet-reg', '/fleet?tab=reg'], ['f8-fleet-set', '/fleet?tab=settings', 1]];
+    ['o1-oils', '/oils', 1], ['o2-oil-entry', '/oils/entry', 1], ['o3-oil-fc', '/oils/forecast'], ['o4-oil-setup', '/oils/setup', 1], ['o5-oil-fluids', '/oils/setup?tab=fluids'], ['o6-oil-points', '/oils/setup?tab=points'], ['o7-oil-opts', '/oils/setup?tab=opts'], ['o10-oil-waste', '/oils/waste', 1], ['p59-search', '/search?q=1R', 1], ['p60-inventory', '/inventory'], ['p61-costs', '/costs', 1], ['p62-costs-pivot', '/costs?by=machine&by2=month', 1], ['p63-master-rep', '/master?tab=suppliers&kind=repair'], ['p64-section-hl', '/section/filters?q=1R-0750&hl=' + ids.item], ['p65-costs-pur', '/costs?mode=purchases'], ['f1-fleet', '/fleet', 1], ['f2-fleet-site', '/fleet?site=' + encodeURIComponent('خام 14'), 1], ['f3-fleet-day', '/fleet?tab=day&site=' + encodeURIComponent('خام 14'), 1], ['f4-fleet-wo', '/fleet?tab=wo'], ['f5-fleet-comp', '/fleet?tab=comp'], ['f6-fleet-parts', '/fleet?tab=parts'], ['f7-fleet-reg', '/fleet?tab=reg'], ['f8-fleet-set', '/fleet?tab=settings', 1], ['p66-readiness', '/readiness', 1]];
   const arabic = new Map();
   if (ONLY === 'all' || ONLY === 'pages' || ONLY === 'scan') for (const [name, h, full] of pages) {
     await step('page ' + h, async () => { await nav(h); const e = await mainErr(); if (ONLY !== 'scan') await shot(name, full); if (e) throw new Error(e);
@@ -149,6 +149,33 @@ async function waitUp() { for (let i = 0; i < 80; i++) { try { const r = await f
   });
   await step('import hub page', async () => {
     await nav('/import'); await sleep(500); if (!(await page.locator('#im-items').count())) throw new Error('import items tile missing'); await shot('67-import-hub');
+  });
+  await step('flow items import preview', async () => {
+    await nav('/import'); await page.locator('#im-items').click(); await sleep(300);
+    const csv = '\ufeffرقم القطعة,اسم الصنف,الفئة,الوحدة,الموقع,حد الطلب,الكمية,التكلفة\nUI-RD-Z1,صنف بتكلفة صفر,فلاتر,حبة,A-9-1,2,5,0\nUI-RD-L1,صنف بلا موقع,فلاتر,حبة,,1,,\n';
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), top().locator('.mf .btn.primary').click()]);
+    await fc.setFiles({ name: 'ui-rd.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf-8') });
+    await page.locator('#imp-ok').waitFor({ timeout: 8000 });
+    if (!(await page.locator('#imp-res .imp-zc').count())) throw new Error('zero-cost warning missing');
+    if (!(await page.locator('#imp-ok').isDisabled())) throw new Error('confirm enabled before acknowledging zero cost');
+    const pre = await api('GET', '/api/items?q=UI-RD-Z1'); if ((pre.rows || pre).length) throw new Error('preview saved the item');
+    await shot('67b-import-preview', true);
+    await page.locator('#imp-ack').check(); if (await page.locator('#imp-ok').isDisabled()) throw new Error('confirm still disabled');
+    await page.locator('#imp-ok').click(); await page.locator('#imp-res .alert.ok').waitFor({ timeout: 8000 });
+    const post = await api('GET', '/api/items?q=UI-RD-Z1'); if (!(post.rows || post).length) throw new Error('import not posted after approval');
+    await top().locator('.mf .btn').last().click(); await settled();
+  });
+  await step('readiness page + ignore', async () => {
+    await nav('/readiness');
+    if (!(await page.locator('#rd-unpriced [data-rd-ign]').count())) throw new Error('zero-cost section missing');
+    const n0 = (await api('GET', '/api/readiness')).total;
+    await page.locator('#rd-no_loc [data-rd-ign="1"]').first().click(); await sleep(400); await settled();
+    const n1 = (await api('GET', '/api/readiness')).total; if (n1 !== n0 - 1) throw new Error('ignore did not reduce total ' + n0 + ' -> ' + n1);
+    await nav('/readiness?ignored=1'); await page.locator('#rd-no_loc [data-rd-ign="0"]').first().click(); await sleep(400); await settled();
+    if ((await api('GET', '/api/readiness')).total !== n0) throw new Error('unignore did not restore total');
+    await page.locator('#rd-unpriced a[href^="#/items/"]').first().click(); await settled();
+    if (!/#\/items\/\d+/.test(await page.evaluate(() => location.hash))) throw new Error('row does not open the item');
+    await nav('/readiness'); await shot('67c-readiness', true);
   });
   await step('flow EXT voucher + statement', async () => {
     await nav('/vouchers/new/EXT'); await page.locator('#v-pk').selectOption('subcontractor'); await page.locator('#v-pn').fill('مؤسسة الريان للمقاولات'); await page.locator('#v-pref').fill('عقد 14/2026'); await page.locator('#v-pm').fill('لودر 950H'); await page.locator('#v-rcv').fill('أبو أحمد');

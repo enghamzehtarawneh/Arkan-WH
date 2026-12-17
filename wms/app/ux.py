@@ -7,7 +7,7 @@ import calendar as _cal
 import datetime
 import json
 
-from . import health, oils, pm, tires, tyreflow
+from . import health, oils, pm, readiness, tires, tyreflow
 from .core import AppError, add_days, has, int_or_none, now_ts, text, today
 from .db import all_rows, one, scalar
 
@@ -103,6 +103,13 @@ def tasks(conn, user):
             n = len(tyreflow.pending(conn))
             if n:
                 out.append({'key': 'tyres_fit', 'level': 'warn', 'count': n, 'href': '#/tires'})
+    if readiness.card_for(user) and readiness.allowed(user):
+        try:
+            n = readiness.open_count(conn)
+            if n:
+                out.append({'key': 'readiness', 'level': 'info', 'count': n, 'href': '#/readiness'})
+        except Exception:
+            pass
     if has(user, 'sys_status'):
         try:
             b = health._backup()

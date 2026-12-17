@@ -237,18 +237,84 @@ async function itemForm(item, section, prefill) {
 async function importDialog(kind) {
   const isM = kind === 'machines';
   const body = '<p>' + (isM ? T('ارفع ملف Excel أو CSV فيه قائمة الآليات. يتعرف النظام على الأعمدة بأسمائها (رقم الآلية، النوع، الموديل، اللوحة…).') : T('ارفع ملف Excel أو CSV فيه قائمة المواد. يتعرف النظام على الأعمدة بأسمائها (رقم القطعة، اسم الصنف، الفئة، الكمية، التكلفة…). الكمية والتكلفة تُسجلان رصيداً افتتاحياً للأصناف الجديدة فقط.')) + '</p>' +
+    (isM ? '' : '<p class="hint">' + T('يعرض النظام معاينة أولاً، ولا يُحفظ شيء ولا يُرحَّل أي رصيد قبل موافقتك.') + '</p>') +
     '<p><a href="#" id="tpl">' + icon('dl', 14) + ' ' + T('تحميل قالب جاهز') + '</a></p>' + (isM ? '' : '<label class="check"><input type="checkbox" id="upd" checked> ' + T('تحديث بيانات الأصناف الموجودة (لا يغير الأرصدة)') + '</label>') + '<div id="imp-res" style="margin-top:12px"></div>';
-  const m = modal({ title: isM ? T('استيراد الآليات') : T('استيراد الأصناف'), body, actions: [{ label: T('اختيار الملف ورفعه'), cls: 'primary', onClick: async () => {
+  const done = r => '<div class="alert ok">' + T('جديد: {0} — محدّث: {1} — متجاهل: {2}', r.created, r.updated, r.skipped) + (r.opening_lines ? '<br>' + T('أرصدة افتتاحية: {0} صنف', r.opening_lines) : '') + '</div>' + (r.errors.length ? '<div class="alert bad">' + r.errors.map(esc).join('<br>') + '</div>' : '');
+  const m = modal({ title: isM ? T('استيراد الآليات') : T('استيراد الأصناف'), size: isM ? '' : 'wide', body, actions: [{ label: isM ? T('اختيار الملف ورفعه') : T('اختيار الملف ومعاينته'), cls: 'primary', onClick: async () => {
     const f = await pickFile('.xlsx,.csv'); if (!f) return;
-    $('#imp-res').innerHTML = loading();
+    const res = $('#imp-res'); res.innerHTML = loading();
     try {
-      const r = await POST('/api/import/' + kind, { filename: f.name, data: await fileToB64(f), update: isM ? 1 : ($('#upd').checked ? 1 : 0) });
-      $('#imp-res').innerHTML = '<div class="alert ok">' + T('جديد: {0} — محدّث: {1} — متجاهل: {2}', r.created, r.updated, r.skipped) + (r.opening_lines ? '<br>' + T('أرصدة افتتاحية: {0} صنف', r.opening_lines) : '') + '</div>' + (r.errors.length ? '<div class="alert bad">' + r.errors.map(esc).join('<br>') + '</div>' : '');
-      App.meta = await GET('/api/meta');
-    } catch (e) { $('#imp-res').innerHTML = '<div class="alert bad">' + esc(e.message) + '</div>'; }
+      const data = await fileToB64(f), update = isM ? 1 : ($('#upd').checked ? 1 : 0);
+      if (isM) { res.innerHTML = done(await POST('/api/import/' + kind, { filename: f.name, data, update })); App.meta = await GET('/api/meta'); return; }
+      const p = await POST('/api/import/items/preview', { filename: f.name, data, update });
+      itemsPreview(res, p, f.name, async () => {
+        res.innerHTML = loading();
+        try { res.innerHTML = done(await POST('/api/import/' + kind, { filename: f.name, data, update })); App.meta = await GET('/api/meta'); }
+        catch (e) { res.innerHTML = '<div class="alert bad">' + esc(e.message) + '</div>'; }
+      });
+    } catch (e) { res.innerHTML = '<div class="alert bad">' + esc(e.message) + '</div>'; }
   } }, { label: T('إغلاق'), onClick: c => { c(); navigate(); } }] });
   $('#tpl', m.el).onclick = e => { e.preventDefault(); download('/api/template/' + kind).catch(toastErr); };
 }
+
+/* معاينة استيراد الأصناف: لا ترحيل قبل الموافقة. التحذيرات بالترتيب: كمية بتكلفة صفر، ثم بلا موقع، ثم بلا حد طلب */
+function itemsPreview(res, p, fname, onConfirm) {
+  const W = p.warnings || {}, N = p.warning_counts || {};
+  const rowsTbl = (list, withQty) => '<div class="table-wrap"><table class="tbl"><thead><tr><th class="num">' + esc(T('الصف')) + '</th><th>' + esc(T('رقم القطعة')) + '</th><th>' + esc(T('اسم الصنف')) + '</th>' + (withQty ? '<th class="num">' + esc(T('الكمية')) + '</th>' : '') + '</tr></thead><tbody>' +
+    list.map(r => '<tr><td class="num">' + r.row + '</td><td class="pn ltr">' + esc(r.part_no) + '</td><td>' + esc(r.name) + '</td>' + (withQty ? '<td class="num">' + qty(r.qty) + '</td>' : '') + '</tr>').join('') + '</tbody></table></div>';
+  const more = (k, list) => (N[k] || 0) > list.length ? '<p class="hint">' + T('تُعرض أول {0} من {1} صفاً.', list.length, N[k]) + '</p>' : '';
+  const sec = (k, title, cls, intro, withQty) => (N[k] ? '<details class="imp-w ' + cls + '"' + (k === 'unpriced' ? ' open' : '') + '><summary><b>' + esc(title) + ': ' + numf(N[k]) + '</b></summary>' + (intro ? '<p>' + intro + '</p>' : '') + rowsTbl(W[k] || [], withQty) + more(k, W[k] || []) + '</details>' : '');
+  const zc = N.unpriced || 0;
+  res.innerHTML = '<h4>' + esc(T('معاينة الملف: {0}', fname)) + '</h4>' +
+    '<div class="kpis">' + kpi(T('أصناف جديدة'), numf(p.created)) + kpi(T('أصناف ستُحدَّث'), numf(p.updated)) + kpi(T('أرصدة افتتاحية'), numf(p.opening_lines), T('صنف')) +
+    kpi(T('أخطاء'), numf(p.errors.length), '', p.errors.length ? 'bad' : 'ok') + '</div>' +
+    (zc ? '<div class="alert bad imp-zc" role="alert"><b>' + esc(T('تحذير: {0} صنف بكمية افتتاحية وتكلفتها صفر', zc)) + '</b><br>' +
+      esc(T('هذه الكميات تدخل المستودع بلا كلفة، فيُصرف أولها على الآليات بكلفة صفر (FIFO). ولا توجد طريقة لتصحيح تكلفة الرصيد الافتتاحي بعد الترحيل. صحّح التكلفة في الملف ثم أعد المعاينة.')) + '</div>' : '') +
+    sec('unpriced', T('كمية بتكلفة صفر'), 'bad', '', true) +
+    sec('no_loc', T('بلا موقع تخزين'), 'warn', esc(T('يمكن إضافة الموقع لاحقاً من بطاقة الصنف.')), false) +
+    sec('no_min', T('بلا حد طلب'), 'warn', esc(T('لن يظهر تنبيه نقص لهذه الأصناف حتى يُحدَّد حد الطلب.')), false) +
+    (p.errors.length ? '<div class="alert bad">' + p.errors.map(esc).join('<br>') + '</div>' : '') +
+    (zc ? '<label class="check"><input type="checkbox" id="imp-ack"> ' + esc(T('فهمت أن التكلفة الصفرية لا تُصحَّح بعد الترحيل، وأريد المتابعة')) + '</label>' : '') +
+    '<div class="imp-act">' + btn(p.created || p.updated ? T('موافق: ترحيل الاستيراد') : T('لا يوجد ما يُستورد'), 'check', 'id="imp-ok"' + (zc || !(p.created || p.updated) ? ' disabled' : ''), 'primary') + '</div>';
+  const ok = $('#imp-ok', res), ack = $('#imp-ack', res);
+  if (ack) ack.onchange = () => { ok.disabled = !ack.checked || !(p.created || p.updated); };
+  ok.onclick = () => { if (!ok.disabled) onConfirm(); };
+}
+
+/* ================================================ جاهزية البيانات (قراءة فقط) */
+const rdSecs = () => ({
+  unpriced: [T('أصناف برصيد وتكلفتها صفر'), T('تُصرف على الآليات بكلفة صفر، فتنقص تكاليف الآليات.'), 'bad'],
+  no_min: [T('أصناف بلا حد طلب'), T('لا يظهر لها تنبيه نقص في «مهامي» ولا على الهاتف.'), 'warn'],
+  no_plan: [T('آليات بلا خطة صيانة'), T('لا تظهر في لوحة الصيانة الوقائية ولا في «مهام اليوم»، ولا ينبّه النظام على عدادها.'), 'warn'],
+  no_model_rate: [T('آليات بلا موديل أو بلا معدل تشغيل'), T('يتخطاها توقع احتياج الزيوت. معدل التشغيل يُحسب من قراءتي عداد على الأقل خلال آخر 60 يوماً.'), 'warn'],
+  no_loc: [T('أصناف بلا موقع تخزين'), T('تظهر فقط ضمن مجموعة «بدون موقع» في شاشة الأصناف.'), 'info'],
+});
+route('/readiness', async q => {
+  const showIgn = q.ignored === '1', RD_SECS = rdSecs();
+  const d = await GET('/api/readiness' + qs({ ignored: showIgn ? 1 : 0 }));
+  const href = (s, r) => (s.kind === 'item' ? '#/items/' : '#/machines/') + r.id;
+  const cols = s => s.kind === 'item'
+    ? [{ label: T('رقم القطعة'), cls: 'pn', html: r => '<a class="ltr" href="' + href(s, r) + '">' + esc(r.part_no) + '</a>' }, { label: T('اسم الصنف'), get: r => itemName(r) },
+      { label: T('الرصيد'), type: 'qty', get: r => r.qty }, { label: T('الموقع'), get: r => r.location || '—' }]
+    : [{ label: T('الآلية'), cls: 'pn', html: r => '<a class="ltr" href="' + href(s, r) + '">' + esc(r.code) + '</a>' }, { label: T('النوع'), get: r => TD(r.type || '') }, { label: T('الموديل'), get: r => r.model || '—' }].concat(
+      s.key === 'no_model_rate' ? [{ label: T('الناقص'), get: r => [r.no_model ? T('الموديل') : '', r.no_rate ? T('معدل التشغيل') : ''].filter(Boolean).join(uxSep()) }] : []);
+  const act = s => ({ label: '', html: r => '<button type="button" class="btn sm' + (r.ignored ? '' : ' ghost') + '" data-rd-ign="' + (r.ignored ? 0 : 1) + '" data-rd-chk="' + s.key + '" data-rd-id="' + r.id + '">' + esc(r.ignored ? T('إلغاء التجاهل') : T('تجاهل')) + '</button>' });
+  let h = pageHead(T('جاهزية البيانات'), T('ثغرات في البيانات تُضعف التكلفة والتنبيهات والتخطيط. الصفحة للقراءة فقط: افتح السطر لتصحيحه من بطاقة الصنف أو الآلية.'),
+    btn(showIgn ? T('إخفاء المتجاهلة') : T('إظهار المتجاهلة'), 'eye', 'data-go="#/readiness' + (showIgn ? '' : '?ignored=1') + '"'));
+  h += '<div class="kpis">' + d.sections.map(s => kpi(RD_SECS[s.key][0], numf(s.count), s.ignored_count ? T('متجاهل: {0}', numf(s.ignored_count)) : '', s.count ? RD_SECS[s.key][2] : 'ok')).join('') + '</div>';
+  if (!d.total && !showIgn) h += '<div class="alert ok">' + esc(T('لا توجد ثغرات غير متجاهلة. البيانات جاهزة.')) + '</div>';
+  d.sections.forEach(s => {
+    if (!s.rows.length) return;
+    h += '<div id="rd-' + s.key + '">' + card(RD_SECS[s.key][0] + ': ' + numf(s.count), '<p class="hint" style="margin:8px 12px">' + esc(RD_SECS[s.key][1]) + '</p>' + tableHTML(cols(s).concat([act(s)]), s.rows, { rowClass: r => r.ignored ? 'muted' : '' }) +
+      (s.truncated ? '<p class="hint" style="margin:8px 12px">' + esc(T('تُعرض أول 1000 سطر فقط.')) + '</p>' : ''), '', true) + '</div>';
+  });
+  main().innerHTML = h;
+  $$('#main [data-rd-ign]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await POST('/api/readiness/ignore', { check: b.dataset.rdChk, id: +b.dataset.rdId, ignored: +b.dataset.rdIgn }); toast(b.dataset.rdIgn === '1' ? T('تم التجاهل') : T('أُلغي التجاهل')); if (typeof uxTasksLoad === 'function') uxTasksLoad(); navigate(); }
+    catch (e) { b.disabled = false; toastErr(e); }
+  });
+}, ['items_manage', 'machines_manage']);
 
 route('/items/:id', async (q, id) => {
   const d = await GET('/api/items/' + id); const it = d.item; const C = COSTS();

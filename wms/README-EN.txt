@@ -1,5 +1,5 @@
 ﻿Project Warehouse Management System — ARKAN for Contracting Construction & Mining Work L.T.D
-Version 1.0.0-20261217.3
+Version 1.0.0-20261217.4
 
 FEATURES
 - Top menu: Home, Warehouse, Repairs, Purchasing, Vouchers, Cost centers, Reports, Settings.
